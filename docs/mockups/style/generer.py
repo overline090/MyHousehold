@@ -243,4 +243,6 @@ if __name__ == '__main__':
         open(os.path.join(ICI, nom + '.html'), 'w').write(f())
     import variantes_c
     variantes_c.ecrire()
+    import c_revu
+    c_revu.ecrire()
     print('ok')
