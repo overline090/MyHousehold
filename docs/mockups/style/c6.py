@@ -5,6 +5,8 @@ import os
 from generer import svg, I, NAV, TABLEAUX, GROUPES, page, nav, ICI
 from c_revu import JETONS, CSS as CSS5
 
+I['info'] = '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>'
+I['replier'] = '<path d="M15 6l-6 6 6 6"/><path d="M20 4v16"/>'
 I['entree'] = '<path d="M14 4h5v16h-5"/><path d="M9 8l4 4-4 4M13 12H3"/>'
 
 # ── EAN-13 en SVG ────────────────────────────────────────────────────
@@ -58,10 +60,23 @@ CSS = CSS5 + """
 .zone{border:1px solid var(--trait-net);border-radius:6px;min-height:70px;padding:10px 12px;color:var(--encre);font-size:14px}
 .aide{font-size:12.5px;color:var(--muet)}
 .pied{display:flex;gap:8px;justify-content:flex-end}
+.nm{min-width:0}.nm>div{min-width:0}.nm small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav.large{width:232px;align-items:stretch;padding:14px 12px;gap:2px}
+nav.large .marque{display:flex;align-items:center;gap:10px;margin-bottom:16px;color:#fff}
+nav.large .marque .logo{margin:0;flex:none}nav.large .marque b{flex:1;font-size:14.5px}
+nav.large .replier{width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:var(--rail-encre);border-radius:6px;border:1px solid rgba(255,255,255,.14)}
+nav.large a{width:auto;height:42px;justify-content:flex-start;gap:12px;padding:0 12px;font-size:14px}
+nav.large a span{display:inline}
+nav.large a em{margin-left:auto;font-style:normal;font-size:11.5px;font-weight:700;min-width:20px;height:20px;padding:0 6px;border-radius:5px;background:var(--rouge);color:#fff;display:flex;align-items:center;justify-content:center}
+nav.large .bas{margin-top:auto;display:flex;flex-direction:column;gap:2px;border-top:1px solid rgba(255,255,255,.1);padding-top:10px}
+nav.large .moi{display:flex;align-items:center;gap:10px;padding:10px 8px 4px;color:#fff}
+nav.large .moi .av{width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-encre);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+nav.large .moi small{display:block;color:var(--rail-encre);font-size:12px}
+.large~.boards{width:206px}
 """
 LIGNES = {'clair': '--ligne-rouge:#fdf1f1;--ligne-ambre:#fdf6ea;', 'sombre': '--ligne-rouge:#2a1717;--ligne-ambre:#2b2314;'}
 
-def ecran(theme, vue=None):
+def ecran(theme, vue=None, deplie=False):
     boards = ''
     for n, i, c, a in TABLEAUX:
         boards += f'<a class="{"actif" if a else ""}"><span class="v" style="background:{c}">{svg(I[i], 15)}</span>{n}<span class="n">{6 if a else 9 if n == "Garde-manger" else 4}</span></a>'
@@ -102,7 +117,17 @@ def ecran(theme, vue=None):
 <label>Quantité<span class="nb"><span>{svg(I["moins"], 16)}</span><b>{2 if ent else 1}</b><span>{svg(I["plus"], 16)}</span></span><span class="aide">{"1 en stock, 3 après l’entrée" if ent else "1 en stock, 0 après la sortie : il passera « À racheter »"}</span></label>
 <label><span>Raison <span class="aide">(facultatif)</span></span><div class="zone">{"Courses du samedi" if ent else "Mal de tête"}</div></label>
 <div class="pied"><span class="bt">Annuler</span><span class="bt plein" style="background:var(--accent);border-color:var(--accent);color:var(--accent-encre);font-weight:600">{svg(I["entree" if ent else "sortie"], 15)} {"Déclarer l’entrée" if ent else "Déclarer la sortie"}</span></div></div>'''
-    corps = f'''<div class="cadre"><nav><span class="logo">{svg(I["accueil"], 18)}</span>{nav()}</nav>
+    rail = f'<nav><span class="logo">{svg(I["accueil"], 18)}</span>{nav()}</nav>'
+    if deplie:
+        bas = ''.join(f'<a>{svg(I[i], 18)}<span>{n}</span></a>' for n, i in [('Préférences', 'reglage'), ('À propos', 'info')])
+        liens = ''
+        for n, i in NAV:
+            pastille = '<em>1</em>' if n == 'Administration' else ''
+            liens += f'<a class="{"actif" if n == "Stock" else ""}">{svg(I[i], 18)}<span>{n}</span>{pastille}</a>'
+        rail = (f'<nav class="large"><div class="marque"><span class="logo">{svg(I["accueil"], 18)}</span><b>Maison des Dupont</b>'
+                f'<span class="replier" title="Replier le menu">{svg(I["replier"], 16)}</span></div>{liens}<div class="bas">{bas}'
+                f'<div class="moi"><span class="av">MD</span><div><b>Marie Dupont</b><small>Administratrice</small></div></div></div></nav>')
+    corps = f'''<div class="cadre">{rail}
 <div class="boards"><h3>Tableaux</h3>{boards}<a class="nouveau">{svg(I["plus"], 15)} Nouveau tableau</a></div>
 <main><div class="tete"><h1><span class="v" style="background:#B91C1C">{svg(I["croix"], 19)}</span>Pharmacie</h1><span class="bt">{svg(I["sortie"], 15)} Déclarer une sortie</span><span class="ib">{svg(I["scan"], 17)}</span><span class="ib">{svg(I["reglage"], 17)}</span><span class="ib prim">{svg(I["plus"], 18)}</span></div>
 <div class="chiffres"><div class="actif c-tout"><b>6</b>articles</div><div class="c-rach"><b>1</b>à racheter</div><div class="c-per"><b>1</b>bientôt périmé</div></div>
@@ -114,3 +139,5 @@ def ecrire():
                             ('C6-fiche-clair', 'clair', 'fiche-image'), ('C6-fiche-sombre', 'sombre', 'fiche-chiffres'),
                             ('C6-entree-clair', 'clair', 'entree'), ('C6-sortie-sombre', 'sombre', 'sortie')]:
         open(os.path.join(ICI, nom + '.html'), 'w').write(ecran(theme, vue))
+    for theme in ('clair', 'sombre'):
+        open(os.path.join(ICI, f'C6-nav-depliee-{theme}.html'), 'w').write(ecran(theme, deplie=True))
