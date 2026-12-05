@@ -245,4 +245,6 @@ if __name__ == '__main__':
     variantes_c.ecrire()
     import c_revu
     c_revu.ecrire()
+    import c6
+    c6.ecrire()
     print('ok')
