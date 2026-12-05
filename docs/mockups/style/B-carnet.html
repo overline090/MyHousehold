@@ -1,0 +1,29 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>B — Carnet</title><style>*{box-sizing:border-box}body{margin:0;width:1280px;height:800px;overflow:hidden}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#2b2622;background:#f7f3ec}
+.cadre{display:flex;height:800px}
+nav{width:210px;padding:26px 0 0 30px;display:flex;flex-direction:column;gap:2px}
+nav .marque{font-family:Georgia,"Times New Roman",serif;font-size:19px;margin-bottom:26px;color:#1d1a17}
+nav a{padding:6px 0;color:#6d645b;font-size:15px}
+nav a.actif{color:#1d1a17;font-weight:600}
+nav a.actif::before{content:"";display:inline-block;width:6px;height:6px;background:#a3472b;border-radius:50%;margin:0 10px 2px -16px}
+main{flex:1;padding:30px 48px 0 30px;display:flex;flex-direction:column;gap:14px;background:#fffdf9;border-left:1px solid #e4dccf}
+.tete{display:flex;align-items:baseline;gap:18px}.tete h1{flex:1;margin:0;font-family:Georgia,serif;font-weight:400;font-size:34px;color:#1d1a17}
+.texte{color:#a3472b;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.plus{width:34px;height:34px;border:1.5px solid #1d1a17;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;color:#1d1a17;align-self:center}
+.tableaux{display:flex;gap:26px;font-size:15px;color:#857a6f;border-bottom:1px solid #e4dccf;padding-bottom:8px}
+.tableaux .actif{color:#1d1a17;font-weight:600;box-shadow:0 10px 0 -8px #a3472b}
+.filtres{display:flex;gap:6px;font-size:13.5px;color:#857a6f}.filtres b{color:#1d1a17}
+.liste{display:flex;flex-direction:column}
+h2{font-family:Georgia,serif;font-style:italic;font-weight:400;font-size:18px;margin:16px 0 4px;color:#4a423b;display:flex;align-items:baseline;gap:10px}
+h2 small{font-family:system-ui,sans-serif;font-style:normal;font-size:12.5px;color:#a2978b}
+.l{display:grid;grid-template-columns:1fr 160px 150px 80px;align-items:center;border-bottom:1px solid #ebe4d8;padding:9px 0;gap:12px}
+.nom b{font-weight:500}.nom span{color:#8f857a;font-size:13px;margin-left:8px}
+.puce{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:12px;vertical-align:middle}
+.q{display:flex;align-items:baseline;gap:12px;font-variant-numeric:tabular-nums}.q b{font-size:18px;font-weight:600;min-width:22px;text-align:right}.q .g{color:#a2978b;font-size:16px}.q small{color:#a2978b;font-size:12.5px}
+.r{color:#a3472b}.p{color:#6d645b;font-size:13.5px}.p.av{color:#b4580e;font-weight:600}
+.ret{color:#6d645b;font-size:13.5px;text-decoration:underline;text-decoration-color:#cfc5b6;text-underline-offset:3px;text-align:right}
+</style></head><body><div class="cadre"><nav><div class="marque">Maison des Dupont</div><a><span>Accueil</span></a><a><span>Tâches</span></a><a><span>Agenda</span></a><a><span>Foyer</span></a><a class="actif"><span>Stock</span></a><a><span>Administration</span></a></nav><main>
+<div class="tete"><h1>Stock</h1><span class="texte"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg> Scanner</span><span class="texte">Déclarer une sortie</span><span class="plus"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span></div>
+<div class="tableaux"><span class="">Garde-manger</span><span class="actif">Pharmacie</span><span class="">Salle de bain</span><span style="color:#a3472b">+ tableau</span></div>
+<div class="filtres"><b>Tout (6)</b> · <span>à racheter (1)</span> · <span>bientôt périmé (1)</span><span style="flex:1"></span><span>Groupes</span> · <span>Modifier le tableau</span></div>
+<div class="liste"><h2>Groupe A — Douleur et fièvre<small>3 articles</small></h2><div class="l"><div class="nom"><span class="puce" style="background:#B91C1C"></span><b>Paracétamol 1 g</b><span>Boîte de 8 comprimés</span></div><div class="q"><span class="g">−</span><b>2</b><span class="g">+</span><small>min 2</small></div><span class="p">mars 2027</span><span class="ret">retirer</span></div><div class="l"><div class="nom"><span class="puce" style="background:#DB2777"></span><b>Ibuprofène 400</b><span></span></div><div class="q"><span class="g">−</span><b>1</b><span class="g">+</span><small>min 1</small></div><span class="p av">périme dans 12 jours</span><span class="ret">retirer</span></div><div class="l"><div class="nom"><span class="puce" style="background:#475569"></span><b>Thermomètre</b><span>Piles de rechange dans le tiroir</span></div><div class="q"><span class="g">−</span><b>1</b><span class="g">+</span></div><span class="p" style="color:#c9bfb2">—</span><span class="ret">retirer</span></div><h2>Groupe B — Pansements<small>2 articles</small></h2><div class="l"><div class="nom"><span class="puce" style="background:#D97706"></span><b>Pansements assortis</b><span></span></div><div class="q"><span class="g">−</span><b>12</b><span class="g">+</span><small>min 10</small></div><span class="p" style="color:#c9bfb2">—</span><span class="ret">retirer</span></div><div class="l"><div class="nom"><span class="puce" style="background:#0369A1"></span><b>Désinfectant</b><span></span></div><div class="q"><span class="g">−</span><b class="r">0</b><span class="g">+</span><small>à racheter</small></div><span class="p">juin 2027</span><span class="ret">retirer</span></div><h2>Sans groupe<small>1 article</small></h2><div class="l"><div class="nom"><span class="puce" style="background:#65A30D"></span><b>Sérum physiologique</b><span>Dosettes</span></div><div class="q"><span class="g">−</span><b>20</b><span class="g">+</span></div><span class="p" style="color:#c9bfb2">—</span><span class="ret">retirer</span></div></div></main></div></body></html>
