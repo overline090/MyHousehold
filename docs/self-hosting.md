@@ -31,16 +31,16 @@ jusqu'au foyer fonctionnel, sans toucher à un terminal.
 ### Avec Docker
 
 L'installeur télécharge le `docker-compose.yml` de la version, crée un `.env` aux
-secrets aléatoires et démarre quatre conteneurs : `api` (l'image
-`ghcr.io/overline090/myhousehold`, amd64 et arm64), `db` (PostgreSQL 16), `redis` (file
-de jobs) et `maj` (l'outil de mise à jour, voir plus bas). À la main, c'est :
+secrets aléatoires et démarre trois conteneurs : `api` (l'image
+`ghcr.io/overline090/myhousehold`, amd64 et arm64, qui se met aussi à jour elle-même,
+voir plus bas), `db` (PostgreSQL 16) et `redis` (file de jobs). À la main, c'est :
 
 ```bash
 mkdir -p /opt/myhousehold && cd /opt/myhousehold
 curl -fsSLO https://github.com/overline090/MyHousehold/releases/latest/download/docker-compose.yml
 curl -fsSL -o .env https://raw.githubusercontent.com/overline090/MyHousehold/main/.env.example
-# remplir les CHANGEME, et ajouter MH_VERSION=<version>, MH_DOSSIER=/opt/myhousehold,
-# COMPOSE_PROFILES=maj (sans cette ligne, pas de mises à jour automatiques)
+# remplir les CHANGEME, et ajouter MH_VERSION=<version>, MH_DOSSIER=/opt/myhousehold
+# (et MH_MAJ=non pour se passer des mises à jour automatiques)
 docker compose up -d
 ```
 
@@ -166,12 +166,12 @@ reconstructibles.
 
 **Automatique, par défaut.** Chaque nuit à 4 h, si une nouvelle version est publiée,
 elle s'installe seule. Tout se règle dans **Administration › Serveur** : seule ou non,
-l'heure, les versions majeures, et « Mettre à jour maintenant ».
+l'heure, les versions majeures, et le bouton « Mettre à jour ».
 
-Le serveur ne se met pas à jour lui-même : il faudrait lui confier la machine entière.
-C'est un **outil à part** qui s'en charge — le conteneur `maj` avec Docker, le
-minuteur `myhousehold-maj.timer` sinon. Il passe toutes les cinq minutes et ne parle
-au serveur que par deux fichiers du dossier de données :
+C'est l'**outil de mise à jour** (`myhousehold-maj`) qui s'en charge. Avec Docker, il
+est dans l'image du serveur : le conteneur `api` le lance au démarrage, à côté du
+serveur. Sans Docker, c'est le minuteur `myhousehold-maj.timer`. Il passe toutes les
+cinq minutes et ne parle au serveur que par deux fichiers du dossier de données :
 
 - `mises-a-jour/politique.json`, écrit par le serveur : les réglages de la page ;
 - `mises-a-jour/etat.json`, écrit par l'outil : son dernier passage, la dernière mise
@@ -186,7 +186,7 @@ Une mise à jour se fait en quatre temps :
 3. **contrôle de santé** : le serveur doit répondre, dans la nouvelle version, en
    moins de quatre minutes ;
 4. sinon, **retour à l'ancienne version**, et la page le dit. Une version qui a échoué
-   ne se réessaie pas seule : elle attend « Mettre à jour maintenant ».
+   ne se réessaie pas seule : elle attend le bouton « Mettre à jour ».
 
 Une **version majeure** n'est installée seule que si la case « Versions majeures
 aussi » est cochée ; sinon, elle attend une demande. Les migrations restent
@@ -194,15 +194,27 @@ aussi » est cochée ; sinon, elle attend une demande. Les migrations restent
 retrouve une base qu'il sait lire, et un serveur mis à jour continue de servir les
 téléphones pas encore mis à jour.
 
-**Ce que l'outil peut faire.** Avec Docker, il a accès au socket Docker, donc à la
-machine : c'est pourquoi il vit à part du serveur, qui, lui, n'y a pas accès. Pour s'en
-passer, retirez `maj` de `COMPOSE_PROFILES` dans `.env` (ou installez avec
-`--sans-maj`, ou désactivez `myhousehold-maj.timer`) ; la page donne alors la commande à
-lancer :
+**Ce que l'outil peut faire.** Avec Docker, le conteneur `api` reçoit le socket
+Docker (`/var/run/docker.sock`) et le dossier de MyHousehold, au même chemin dedans et
+dehors : de quoi recréer ses conteneurs, donc la main sur la machine. Seul l'outil s'en
+sert : le point d'entrée de l'image le lance en root, puis démarre le serveur en
+utilisateur `node`, qui n'a pas accès au socket. Pendant une mise à jour, l'outil se
+relance dans un conteneur éphémère de la même image (`myhousehold-mise-a-jour`), qui
+survit au remplacement du serveur, fait le contrôle de santé et, au besoin, le retour
+en arrière.
 
-```bash
-cd /opt/myhousehold && docker compose pull && docker compose up -d
-```
+Pour s'en passer : `MH_MAJ=non` dans `.env` (ou installer avec `--sans-maj`), ou
+désactiver `myhousehold-maj.timer`. Le bouton « Mettre à jour » dit alors que le
+serveur ne peut pas se mettre à jour seul, et une nouvelle version s'installe à la
+main : `cd /opt/myhousehold && docker compose pull && docker compose up -d`.
+
+**Depuis la 0.9 ou avant.** L'outil y était un conteneur à part, `maj` ; il continue
+de fonctionner, et de mettre le serveur à jour. Pour passer au serveur qui se met à
+jour lui-même, relancez une fois l'installeur dans le même dossier : il remplace le
+`docker-compose.yml`, garde les secrets, les données et le choix fait pour les mises
+à jour automatiques, et retire le conteneur `maj`. Une installation Docker qui n'avait
+aucun outil de mise à jour a besoin de cette étape une fois ; ensuite, tout se fait
+depuis la page.
 
 `MH_UPDATE_CHECK=false` coupe tout appel sortant du serveur ; l'outil, lui, lit la page
 des publications (`MH_RELEASES_URL`) à chaque passage.

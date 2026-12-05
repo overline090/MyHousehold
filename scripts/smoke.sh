@@ -603,7 +603,7 @@ check "un adulte ne règle pas les mises à jour" "403" \
 # Sans outil de mise à jour à côté du serveur, « maintenant » le dit ; avec, la demande est notée.
 MAINTENANT=$(status -X POST "$BASE/admin/updates/now" -H "authorization: Bearer $ADMIN")
 OUTIL=$(curl -s "$BASE/admin/updates" -H "authorization: Bearer $ADMIN" | py "import json,sys; print(json.load(sys.stdin)['auto']['outil']['actif'])")
-check "« Mettre à jour maintenant » suit la présence de l'outil" "ok" \
+check "« Mettre à jour » suit la présence de l'outil" "ok" \
   "$([[ ( $OUTIL == True && $MAINTENANT == 202 ) || ( $OUTIL == False && $MAINTENANT == 400 ) ]] && echo ok || echo "$OUTIL $MAINTENANT")"
 check "la vérification des mises à jour se déclenche" "202" \
   "$(status -X POST "$BASE/admin/jobs/releases.check/run" -H "authorization: Bearer $ADMIN")"
@@ -676,7 +676,7 @@ check "désactivé, le stock répond 403" "403" "$(status "$BASE/stock/boards" -
 check "on l'active" "True" \
   "$(curl -s -X PATCH "$BASE/plugins/stock" -H "authorization: Bearer $WEB_TOKEN" -H 'content-type: application/json' -d '{"enabled":true}' | py "
 import json,sys; print([p['enabled'] for p in json.load(sys.stdin) if p['id'] == 'stock'][0])")"
-check "un plugin pas encore disponible ne s'active pas" "400" \
+check "un plugin qui n'existe pas : 404" "404" \
   "$(status -X PATCH "$BASE/plugins/menus" -H "authorization: Bearer $WEB_TOKEN" -H 'content-type: application/json' -d '{"enabled":true}')"
 TABLEAU=$(curl -s -X POST "$BASE/stock/boards" -H "authorization: Bearer $WEB_TOKEN" -H 'content-type: application/json' -d '{"name":"Garde-manger","icon":"bocal"}' | field "['id']")
 CAFE=$(curl -s -X POST "$BASE/stock/items" -H "authorization: Bearer $WEB_TOKEN" -H 'content-type: application/json' \

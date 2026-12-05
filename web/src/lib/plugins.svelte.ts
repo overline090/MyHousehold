@@ -5,7 +5,6 @@ export interface Plugin {
   nom: string;
   description: string;
   apporte: string[];
-  disponible: boolean;
   enabled: boolean;
 }
 

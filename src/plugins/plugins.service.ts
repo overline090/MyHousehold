@@ -18,15 +18,12 @@ export class PluginsService {
 
   async list() {
     const actives = await this.actives();
-    return CATALOGUE.map((p) => ({ ...p, enabled: p.disponible && actives[p.id] === true }));
+    return CATALOGUE.map((p) => ({ ...p, enabled: actives[p.id] === true }));
   }
 
   async setEnabled(id: string, enabled: boolean) {
     const plugin = CATALOGUE.find((p) => p.id === id);
     if (!plugin) throw AppException.notFound("Ce plugin n'existe pas.");
-    if (!plugin.disponible && enabled) {
-      throw AppException.badRequest(ErrorCode.PLUGIN_DISABLED, 'Ce plugin n’est pas encore disponible.');
-    }
     const foyer = await this.prisma.household.findFirstOrThrow({
       where: { deletedAt: null },
       select: { id: true, plugins: true },

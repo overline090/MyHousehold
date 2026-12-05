@@ -51,17 +51,13 @@
 
   <div class="grille">
     {#each visibles as p (p.id)}
-      <section class="carte" class:eteinte={!p.disponible} aria-label={p.nom}>
+      <section class="carte" aria-label={p.nom}>
         <div class="haut">
           <h3>{p.nom}</h3>
-          {#if p.disponible}
-            <label class="bascule">
-              <input type="checkbox" role="switch" checked={p.enabled} disabled={envoi === p.id} onchange={() => basculer(p)} aria-label={`Activer ${p.nom}`} />
-              <span class="muet">{p.enabled ? 'Activé' : 'Désactivé'}</span>
-            </label>
-          {:else}
-            <span class="badge">En préparation</span>
-          {/if}
+          <label class="bascule">
+            <input type="checkbox" role="switch" checked={p.enabled} disabled={envoi === p.id} onchange={() => basculer(p)} aria-label={`Activer ${p.nom}`} />
+            <span class="muet">{p.enabled ? 'Activé' : 'Désactivé'}</span>
+          </label>
         </div>
         <p>{p.description}</p>
         <div class="apports">
@@ -126,15 +122,6 @@
     gap: 10px;
   }
 
-  .carte.eteinte {
-    background: var(--surface-douce);
-  }
-
-  .carte.eteinte h3,
-  .carte.eteinte p {
-    color: var(--gris);
-  }
-
   .haut {
     display: flex;
     align-items: center;
@@ -163,15 +150,6 @@
     height: 20px;
     min-height: 0;
     accent-color: var(--accent);
-  }
-
-  .badge {
-    font-size: 12px;
-    font-weight: 600;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: var(--trait);
-    color: var(--gris);
   }
 
   .apports {

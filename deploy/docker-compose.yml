@@ -18,8 +18,21 @@ services:
       MH_DATA_DIR: /data
       MH_HTTP_HOST: 127.0.0.1
       MH_HTTPS_PORT: 3443
+      # Les mises à jour automatiques, qui se règlent dans Administration ›
+      # Serveur. Le conteneur les fait lui-même : un outil lancé au
+      # démarrage, à part du serveur (qui tourne sans droits et n'a pas la
+      # main sur Docker). Pour s'en passer : MH_MAJ=non dans .env.
+      MH_DOSSIER: ${MH_DOSSIER:?définissez MH_DOSSIER dans .env (le chemin absolu de ce dossier)}
+      MH_MAJ: ${MH_MAJ:-oui}
+      MH_RELEASES_URL: ${MH_RELEASES_URL:-https://api.github.com/repos/overline090/MyHousehold/releases/latest}
+      MH_INTERVALLE: ${MH_MAJ_INTERVALLE:-300}
+      MH_ATTENTE_SANTE: ${MH_MAJ_ATTENTE_SANTE:-240}
     volumes:
       - app-data:/data
+      # Pour la mise à jour : Docker, et ce dossier au même chemin dedans
+      # et dehors (Compose, lancé d'ici, doit le voir là où Docker le voit).
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${MH_DOSSIER}:${MH_DOSSIER}
     depends_on:
       db:
         condition: service_healthy
@@ -55,31 +68,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-
-  # Les mises à jour automatiques. Elles se règlent dans Administration ›
-  # Serveur. Cet outil pilote Docker : il a la main sur la machine, c'est
-  # pourquoi il vit à part du serveur, qui n'y a pas accès. Pour s'en
-  # passer, retirer « maj » de COMPOSE_PROFILES dans .env.
-  maj:
-    image: ghcr.io/overline090/myhousehold-maj:${MH_VERSION:-latest}
-    profiles: ['maj']
-    restart: unless-stopped
-    network_mode: host
-    environment:
-      MH_DOSSIER: ${MH_DOSSIER:?définissez MH_DOSSIER dans .env (le chemin absolu de ce dossier)}
-      TZ: ${MH_DEFAULT_TIMEZONE:-Europe/Paris}
-      MH_RELEASES_URL: ${MH_RELEASES_URL:-https://api.github.com/repos/overline090/MyHousehold/releases/latest}
-      MH_INTERVALLE: ${MH_MAJ_INTERVALLE:-300}
-      MH_ATTENTE_SANTE: ${MH_MAJ_ATTENTE_SANTE:-240}
-      MH_IMAGE_MAJ: ghcr.io/overline090/myhousehold-maj:${MH_VERSION:-latest}
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      # Le même chemin dedans et dehors : Compose, lancé d'ici, doit voir
-      # le dossier là où Docker le voit.
-      - ${MH_DOSSIER}:${MH_DOSSIER}
-      - app-data:/data
-    depends_on:
-      - api
 
 volumes:
   db-data:

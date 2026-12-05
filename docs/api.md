@@ -531,8 +531,8 @@ PLUGIN_DISABLED`.
 
 | Méthode | Route | Droit | Description |
 |---|---|---|---|
-| `GET` | `/plugins` | `VIEW` | Le catalogue : `id`, `nom`, `description`, `apporte`, `disponible`, `enabled` |
-| `PATCH` | `/plugins/:id` | `MANAGE_SERVER` | `{ enabled }` — un plugin `disponible: false` ne s'active pas |
+| `GET` | `/plugins` | `VIEW` | Le catalogue : `id`, `nom`, `description`, `apporte`, `enabled` |
+| `PATCH` | `/plugins/:id` | `MANAGE_SERVER` | `{ enabled }` — 404 pour un plugin inconnu |
 
 ### Gestion de stock (`stock`)
 
@@ -655,7 +655,7 @@ publications. `MH_UPDATE_CHECK=false` coupe entièrement ces appels sortants.
 | `GET` | `/api/v1/admin/updates` | `MANAGE_SERVER` |
 | `POST` | `/api/v1/admin/jobs/releases.check/run` | `MANAGE_SERVER` : vérifier tout de suite |
 | `PATCH` | `/api/v1/admin/updates/policy` | `MANAGE_SERVER` : `{ automatique?, heure? (0–23), majeures? }` |
-| `POST` | `/api/v1/admin/updates/now` | `MANAGE_SERVER` : mettre à jour dans les cinq minutes (400 sans outil de mise à jour actif) |
+| `POST` | `/api/v1/admin/updates/now` | `MANAGE_SERVER` : mettre à jour dans les cinq minutes (400 quand le serveur ne peut pas se mettre à jour : pas d'outil de mise à jour actif) |
 
 `GET /admin/updates` porte aussi `auto` : `politique` (`automatique`, `heure`,
 `majeures`, `maintenant`) et `outil` (`present`, `actif` — passé il y a moins d'un

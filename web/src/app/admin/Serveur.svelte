@@ -3,10 +3,11 @@
   import { api } from '../../lib/session.svelte';
 
   /**
-   * Administration › Serveur. Le serveur ne se met pas à jour lui-même :
-   * un outil installé à côté (conteneur « maj » avec Docker, minuteur
-   * systemd sinon) lit les réglages faits ici et s'en charge. Sans cet
-   * outil, la page donne la commande à lancer.
+   * Administration › Serveur. Les mises à jour se font sur la machine :
+   * avec Docker, par le conteneur du serveur lui-même ; sinon, par un
+   * minuteur systemd. L'un ou l'autre lit les réglages faits ici. Le
+   * bouton « Mettre à jour » demande une mise à jour immédiate ; si le
+   * serveur n'a pas les moyens de se mettre à jour, il le dit.
    */
   interface Derniere {
     le?: string;
@@ -35,12 +36,9 @@
     phones: { expectedVersion: string | null; total: number; upToDate: number; behind: { name: string; version: string | null }[] };
   }
 
-  const COMMANDE = 'docker compose pull && docker compose up -d';
-
   let maj = $state<MisesAJour | null>(null);
   let serveur = $state<Serveur | null>(null);
   let erreur = $state<string | null>(null);
-  let copie = $state(false);
   let envoi = $state(false);
   let message = $state<{ texte: string; erreur: boolean } | null>(null);
 
@@ -109,12 +107,6 @@
     })();
   });
 
-  async function copier() {
-    await navigator.clipboard.writeText(COMMANDE).catch(() => {});
-    copie = true;
-    setTimeout(() => (copie = false), 2000);
-  }
-
   function go(octets: number): string {
     return `${Math.round(octets / 1e9)} Go`;
   }
@@ -146,11 +138,11 @@
         </label>
         <label class="bascule">
           <input type="checkbox" checked={auto.politique.majeures} disabled={envoi || !auto.politique.automatique} onchange={() => regler({ majeures: !auto.politique.majeures })} />
-          <span>Versions majeures aussi <span class="muet">(sinon, elles attendent « Mettre à jour maintenant »)</span></span>
+          <span>Versions majeures aussi <span class="muet">(sinon, elles attendent le bouton « Mettre à jour »)</span></span>
         </label>
         <p class="muet">
           Avant chaque mise à jour, la base est sauvegardée ; si la nouvelle version ne répond pas, l’ancienne revient.
-          Outil de mise à jour : {auto.outil.mode === 'docker' ? 'conteneur Docker' : 'service système'}, vu {ilYA(auto.outil.vu)}.
+          Mises à jour faites par {auto.outil.mode === 'docker' ? 'Docker' : 'le service système'}, dernier passage {ilYA(auto.outil.vu)}.
         </p>
       </div>
       {#if auto.outil.enCours}
@@ -158,7 +150,7 @@
       {:else if demandeEnAttente}
         <div class="encadre">Mise à jour demandée : elle commence dans les cinq minutes.</div>
       {:else if maj?.updateAvailable}
-        <button class="primaire bouton-maj" disabled={envoi} onclick={maintenant}>Mettre à jour maintenant vers {maj.latestVersion}</button>
+        <button class="primaire bouton-maj" disabled={envoi} onclick={maintenant}>Mettre à jour vers {maj.latestVersion}</button>
       {/if}
       {#if auto.outil.derniere?.vers}
         {@const d = auto.outil.derniere}
@@ -167,15 +159,7 @@
         </p>
       {/if}
     {:else if maj?.updateAvailable}
-      <p class="muet">Pour l’installer, lancez sur la machine du serveur, dans le dossier de MyHousehold :</p>
-      <div class="commande">
-        <code>{COMMANDE}</code>
-        <button aria-label="Copier la commande" onclick={copier}>{copie ? '✓' : '⧉'}</button>
-      </div>
-      <p class="muet">
-        Aucun outil de mise à jour ne tourne à côté de ce serveur. L’installeur le met en place : les mises à jour se
-        feront alors seules, la nuit, et se régleront ici.
-      </p>
+      <button class="primaire bouton-maj" disabled={envoi} onclick={maintenant}>Mettre à jour vers {maj.latestVersion}</button>
     {:else if maj}
       <p class="muet">Le serveur est à jour.</p>
     {/if}
@@ -283,30 +267,6 @@
 
   .mal {
     color: #b91c1c;
-  }
-
-  .commande {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: #1c2624;
-    color: #fff;
-    border-radius: 12px;
-    padding: 12px 14px;
-  }
-
-  .commande code {
-    flex: 1;
-    font-family: ui-monospace, monospace;
-  }
-
-  .commande button {
-    background: transparent;
-    color: #fff;
-    border-color: rgba(255, 255, 255, 0.3);
-    min-height: 32px;
-    width: 32px;
-    padding: 0;
   }
 
   .bouton-lien {

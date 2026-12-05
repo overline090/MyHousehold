@@ -154,7 +154,7 @@ export class AdminController {
     if (!outil.actif) {
       throw AppException.badRequest(
         ErrorCode.VALIDATION_FAILED,
-        "Aucun outil de mise à jour ne tourne à côté du serveur : voir « Mise à jour » dans docs/self-hosting.md.",
+        "Ce serveur ne peut pas se mettre à jour seul : il n'a pas accès à Docker (ou les mises à jour sont coupées). Relancez une fois l'installeur sur sa machine : voir « Mise à jour » dans docs/self-hosting.md.",
       );
     }
     await this.miseAJour.demander();

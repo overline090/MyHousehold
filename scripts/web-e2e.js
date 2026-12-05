@@ -193,6 +193,22 @@ const verifier = (l, a, o) => { if (a === o) console.log('  ✓ ' + l); else { c
   verifier('la base de données est en marche', true, (await page.textContent('.cartes')).includes('En marche'));
   await page.screenshot({ path: `${S}/22-serveur.png` });
 
+  // Une nouvelle version, et un serveur qui n'a pas de quoi se mettre à jour : un bouton, pas de commande à recopier
+  await page.route('**/api/v1/admin/updates', async (r) => {
+    const vraie = await (await r.fetch()).json();
+    await r.fulfill({ json: { ...vraie, latestVersion: '99.0.0', updateAvailable: true } });
+  });
+  await page.click('nav[aria-label="Administration"] >> text=Activité');
+  await page.click('nav[aria-label="Administration"] >> text=Serveur');
+  await page.waitForSelector('button.bouton-maj');
+  verifier('« Mettre à jour » est un bouton', 'Mettre à jour vers 99.0.0', (await page.textContent('button.bouton-maj')).trim());
+  verifier('aucune commande à recopier', 0, await page.locator('code').count());
+  await page.click('button.bouton-maj');
+  await page.waitForSelector('p.mal');
+  verifier('sans accès à Docker, le serveur le dit', true, (await page.textContent('p.mal')).includes('ne peut pas se mettre à jour seul'));
+  await page.screenshot({ path: `${S}/22b-serveur-maj.png` });
+  await page.unroute('**/api/v1/admin/updates');
+
   // Activité : le journal du foyer
   await page.click('nav[aria-label="Administration"] >> text=Activité');
   await page.waitForSelector('.journal .entree');
@@ -318,7 +334,7 @@ const verifier = (l, a, o) => { if (a === o) console.log('  ✓ ' + l); else { c
   // Plugins : Marie active la Gestion de stock, crée un tableau et un article, puis déclare une sortie
   await page.goto(BASE + '/administration/plugins', { waitUntil: 'networkidle' });
   await page.waitForSelector('section.carte[aria-label="Gestion de stock"]');
-  verifier('les plugins pas encore écrits sont « En préparation »', true, await page.isVisible('section[aria-label="Notifications"] >> text=En préparation'));
+  verifier('aucun plugin « En préparation »', 0, await page.locator('text=En préparation').count());
   verifier('pas d’entrée Stock avant activation', false, await page.isVisible('nav >> text=Stock'));
   await page.click('input[aria-label="Activer Gestion de stock"]');
   await page.waitForSelector('nav.nav >> text=Stock');

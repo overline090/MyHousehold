@@ -11,7 +11,7 @@
 #           --version <x.y.z>    (par défaut : la dernière publiée)
 #           --sans-maj           sans les mises à jour automatiques
 #
-# Il génère les secrets, démarre le serveur et l'outil de mise à jour,
+# Il génère les secrets, démarre le serveur (qui se met à jour seul),
 # puis donne l'adresse de l'assistant d'installation. Relancé sur une
 # installation existante, il ne touche ni aux secrets ni aux données.
 # ─────────────────────────────────────────────────────────────────────
@@ -103,23 +103,31 @@ MH_UPDATE_CHECK=true
 MH_EXPOSE_DOCS=false
 # La version installée : l'outil de mise à jour la change.
 MH_VERSION=$VERSION
-# Le chemin absolu de ce dossier, pour l'outil de mise à jour.
+# Le chemin absolu de ce dossier : le serveur s'en sert pour se mettre à jour.
 MH_DOSSIER=$DOSSIER
-COMPOSE_PROFILES=$([ "$MAJ" = 1 ] && echo maj)
+# Les mises à jour automatiques (oui ou non).
+MH_MAJ=$([ "$MAJ" = 1 ] && echo oui || echo non)
 EOF
     umask 022
   else
     dire "Installation existante : les secrets et les données sont gardés."
     grep -q '^MH_DOSSIER=' .env || echo "MH_DOSSIER=$DOSSIER" >> .env
     grep -q '^MH_VERSION=' .env && sed -i "s|^MH_VERSION=.*|MH_VERSION=$VERSION|" .env || echo "MH_VERSION=$VERSION" >> .env
-    if [ "$MAJ" = 1 ] && ! grep -q '^COMPOSE_PROFILES=.*maj' .env; then
-      sed -i '/^COMPOSE_PROFILES=/d' .env
-      echo "COMPOSE_PROFILES=maj" >> .env
+    # Avant la 0.10, l'outil de mise à jour était un conteneur à part,
+    # choisi par COMPOSE_PROFILES ; c'est maintenant le serveur lui-même.
+    if ! grep -q '^MH_MAJ=' .env; then
+      if grep -q '^COMPOSE_PROFILES=' .env && ! grep -q '^COMPOSE_PROFILES=.*maj' .env; then
+        echo "MH_MAJ=non" >> .env
+      else
+        echo "MH_MAJ=oui" >> .env
+      fi
     fi
+    sed -i '/^COMPOSE_PROFILES=/d' .env
+    [ "$MAJ" = 1 ] || sed -i 's/^MH_MAJ=.*/MH_MAJ=non/' .env
   fi
 
   dire "Démarrage…"
-  docker compose up -d --pull missing
+  docker compose up -d --pull missing --remove-orphans
   attendre_sante || echec "Le serveur ne répond pas. Journal : cd $DOSSIER && docker compose logs api"
   fin "$DOSSIER/.env"
 }

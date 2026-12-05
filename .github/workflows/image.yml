@@ -1,0 +1,49 @@
+# L'image du serveur se construit-elle ? À chaque changement de ce qui la
+# compose, sans rien publier : une publication ne doit pas découvrir un
+# Dockerfile cassé.
+name: Image
+
+on:
+  push:
+    branches: [main]
+    paths: ['Dockerfile', '.dockerignore', 'deploy/**', 'package.json', 'package-lock.json', 'prisma/**', 'web/package*.json']
+  pull_request:
+    paths: ['Dockerfile', '.dockerignore', 'deploy/**', 'package.json', 'package-lock.json', 'prisma/**', 'web/package*.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  construire:
+    name: Construire l'image (amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Image du serveur
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: myhousehold:essai
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Ce que la mise à jour attend de l'image
+        run: |
+          docker run --rm --entrypoint sh myhousehold:essai -c '
+            set -e
+            docker --version
+            docker compose version
+            jq --version
+            curl --version | head -n1
+            bash -n /usr/local/bin/myhousehold-maj
+            for c in bash setpriv gzip myhousehold-entrypoint; do command -v "$c"; done
+            test -d /usr/share/zoneinfo/Europe
+          '
+      - name: Le serveur tourne sans droits
+        run: |
+          docker run --rm myhousehold:essai sh -c 'test "$(id -u)" = 1000 && echo "serveur en utilisateur node"'

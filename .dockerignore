@@ -11,5 +11,7 @@ docs
 web-dist
 captures-assistant
 dump.rdb
-deploy
+deploy/*
+!deploy/entrypoint.sh
+!deploy/maj/myhousehold-maj
 *.tsbuildinfo

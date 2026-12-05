@@ -74,8 +74,7 @@ accepte aussi une image importée. Un groupe se modifie depuis Administration �
 Réglages du foyer.
 
 **Les plugins.** Administration › Plugins liste ceux livrés avec MyHousehold ; un
-administrateur du serveur (`MANAGE_SERVER`) les active pour tout le foyer. Ceux qui ne
-sont pas encore écrits sont marqués « En préparation ». **Gestion de stock** ajoute la
+administrateur du serveur (`MANAGE_SERVER`) les active pour tout le foyer. **Gestion de stock** ajoute la
 page Stock et la tuile « À racheter » : des tableaux (garde-manger, salle de bain…)
 avec une icône, un emoji ou une image, rangés par **groupe** (la pharmacie : groupe A,
 groupe B — « Groupes du tableau »), et des articles avec quantité, minimum, péremption, lien

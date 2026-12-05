@@ -18,6 +18,14 @@
 #
 #   myhousehold-maj               boucle, un passage toutes les 5 minutes
 #   myhousehold-maj --une-fois    un seul passage (minuteur systemd)
+#   myhousehold-maj --appliquer <de> <vers>
+#                                 installer une version (Docker : lancé dans
+#                                 un conteneur éphémère par le serveur)
+#
+# Avec Docker, le serveur porte lui-même cet outil : son conteneur lance
+# la boucle (MH_DANS_LE_SERVEUR=1), et la mise à jour se fait depuis un
+# conteneur éphémère de la même image — le serveur ne peut pas se
+# remplacer lui-même sans s'interrompre en chemin.
 #
 # Variables :
 #   MH_MODE         docker | classique                       (obligatoire)
@@ -138,7 +146,7 @@ installer_docker() { # installer_docker <de> <vers>
   local de="$1" vers="$2" avant
   avant="$(env_lire MH_VERSION)"
   env_ecrire MH_VERSION "$vers"
-  if ! (cd "$MH_DOSSIER" && docker compose pull --ignore-pull-failures api maj && docker compose up -d api); then
+  if ! (cd "$MH_DOSSIER" && docker compose pull --ignore-pull-failures api && docker compose up -d api); then
     env_ecrire MH_VERSION "${avant:-$de}"
     (cd "$MH_DOSSIER" && docker compose up -d api)
     return 1
@@ -157,10 +165,58 @@ installer_docker() { # installer_docker <de> <vers>
 # alors un conteneur éphémère, de l'image actuelle, s'en charge.
 remplacer_l_outil() {
   [ -n "${MH_IMAGE_MAJ:-}" ] || return 0
+  # Depuis la 0.10, l'outil vit dans le serveur : plus de service « maj » à remplacer.
+  (cd "$MH_DOSSIER" && docker compose config --services 2>/dev/null | grep -qx maj) || return 0
   docker run -d --rm --network host \
     -v /var/run/docker.sock:/var/run/docker.sock \
     -v "$MH_DOSSIER:$MH_DOSSIER" -w "$MH_DOSSIER" \
     --entrypoint sh "$MH_IMAGE_MAJ" -c 'sleep 5; docker compose up -d --no-deps maj' >/dev/null 2>&1 || true
+}
+
+# Le serveur porte l'outil : il lance la mise à jour dans un conteneur
+# éphémère de sa propre image, qui reprend ses volumes (données, Docker,
+# dossier du .env) et lui survit pendant qu'il est remplacé.
+lancer_l_application() { # lancer_l_application <de> <vers>
+  local api image
+  api="$(cd "$MH_DOSSIER" && docker compose ps -q api 2>/dev/null | head -n1)"
+  [ -n "$api" ] || { journal "Conteneur du serveur introuvable."; return 1; }
+  image="$(docker inspect -f '{{.Config.Image}}' "$api")" || return 1
+  docker rm -f myhousehold-mise-a-jour >/dev/null 2>&1 || true
+  docker run -d --rm --name myhousehold-mise-a-jour --network host --volumes-from "$api" \
+    -e MH_MODE=docker -e MH_DOSSIER="$MH_DOSSIER" -e MH_DONNEES="$MH_DONNEES" -e MH_SANTE_URL="$MH_SANTE_URL" \
+    -e MH_RELEASES_URL="$MH_RELEASES_URL" -e MH_ATTENTE_SANTE="$MH_ATTENTE_SANTE" -e TZ="${TZ:-}" \
+    --entrypoint myhousehold-maj "$image" --appliquer "$1" "$2" >/dev/null
+}
+
+en_cours_ailleurs() {
+  [ "${MH_DANS_LE_SERVEUR:-}" = 1 ] && docker ps -q -f name=^myhousehold-mise-a-jour$ 2>/dev/null | grep -q .
+}
+
+# Sauvegarde, nouvelle version, contrôle de santé, et le résultat dans etat.json.
+appliquer() { # appliquer <de> <vers> [publication]
+  local actuelle="$1" vers="$2" pub="${3:-}" sauvegarde code
+  if [ "$MH_MODE" = classique ] && [ -z "$pub" ]; then
+    pub="$(publication)" || { resultat echouee "$actuelle" "$vers" "Page des publications injoignable."; return 0; }
+  fi
+  etat_ecrire '.enCours = true'
+  if ! sauvegarde="$(sauvegarder "$vers")"; then
+    resultat echouee "$actuelle" "$vers" "La sauvegarde de la base a échoué : rien n'a été changé."
+    return 0
+  fi
+
+  if [ "$MH_MODE" = docker ]; then
+    installer_docker "$actuelle" "$vers"; code=$?
+  else
+    installer_classique "$actuelle" "$vers" "$pub"; code=$?
+  fi
+
+  case "$code" in
+    0) resultat reussie "$actuelle" "$vers" "Mise à jour installée." "$sauvegarde"
+       journal "Version $vers installée."
+       [ "$MH_MODE" = docker ] && remplacer_l_outil ;;
+    2) resultat echouee "$actuelle" "$vers" "La nouvelle version ne répondait pas : retour à $actuelle." "$sauvegarde" ;;
+    *) resultat echouee "$actuelle" "$vers" "Téléchargement ou installation impossible : rien n'a été changé." "$sauvegarde" ;;
+  esac
 }
 
 # ── Installation classique ───────────────────────────────────────────
@@ -220,6 +276,12 @@ installer_classique_dans() { # installer_classique_dans <dossier temporaire> <de
 passage() {
   local actuelle pub vers demande traitee
   etat_ecrire '.'
+  # Une mise à jour lancée au passage précédent est encore en cours.
+  en_cours_ailleurs && return 0
+  # Elle s'est arrêtée sans rendre compte (machine éteinte en plein milieu…) : la page ne doit pas attendre toujours.
+  if [ "${MH_DANS_LE_SERVEUR:-}" = 1 ] && [ "$(etat_lire | jq -r '.enCours // false')" = true ]; then
+    etat_ecrire '.enCours = false'
+  fi
 
   actuelle="$(version_installee)"
   [ -n "$actuelle" ] || { journal "Le serveur ne répond pas sur $MH_SANTE_URL : rien à faire."; return 0; }
@@ -243,7 +305,7 @@ passage() {
     # Une version majeure peut demander plus qu'une mise à jour : elle attend qu'on la demande.
     if [ "$(majeure "$vers")" != "$(majeure "$actuelle")" ] && [ "$(politique majeures false)" != true ]; then
       if [ "$(etat_lire | jq -r '.derniere.vers // empty')" != "$vers" ]; then
-        resultat differee "$actuelle" "$vers" "Version majeure : elle s'installe sur demande (Mettre à jour maintenant)."
+        resultat differee "$actuelle" "$vers" "Version majeure : elle s'installe sur demande (bouton « Mettre à jour »)."
       fi
       return 0
     fi
@@ -257,27 +319,14 @@ passage() {
 
   [ -n "$neuve" ] && etat_ecrire '.demandeTraitee = $d' --arg d "$demande"
   journal "Mise à jour de $actuelle vers $vers."
-  etat_ecrire '.enCours = true'
 
-  local sauvegarde code
-  if ! sauvegarde="$(sauvegarder "$vers")"; then
-    resultat echouee "$actuelle" "$vers" "La sauvegarde de la base a échoué : rien n'a été changé."
+  if [ "$MH_MODE" = docker ] && [ "${MH_DANS_LE_SERVEUR:-}" = 1 ]; then
+    etat_ecrire '.enCours = true'
+    lancer_l_application "$actuelle" "$vers" ||
+      resultat echouee "$actuelle" "$vers" "La mise à jour n'a pas pu démarrer : rien n'a été changé."
     return 0
   fi
-
-  if [ "$MH_MODE" = docker ]; then
-    installer_docker "$actuelle" "$vers"; code=$?
-  else
-    installer_classique "$actuelle" "$vers" "$pub"; code=$?
-  fi
-
-  case "$code" in
-    0) resultat reussie "$actuelle" "$vers" "Mise à jour installée." "$sauvegarde"
-       journal "Version $vers installée."
-       [ "$MH_MODE" = docker ] && remplacer_l_outil ;;
-    2) resultat echouee "$actuelle" "$vers" "La nouvelle version ne répondait pas : retour à $actuelle." "$sauvegarde" ;;
-    *) resultat echouee "$actuelle" "$vers" "Téléchargement ou installation impossible : rien n'a été changé." "$sauvegarde" ;;
-  esac
+  appliquer "$actuelle" "$vers" "$pub"
 }
 
 for outil in curl jq; do
@@ -291,6 +340,12 @@ esac
 
 if [ "${1:-}" = --une-fois ]; then
   passage
+  exit 0
+fi
+
+if [ "${1:-}" = --appliquer ]; then
+  [ $# -ge 3 ] || { journal "--appliquer <de> <vers>"; exit 1; }
+  appliquer "$2" "$3"
   exit 0
 fi
 
