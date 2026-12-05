@@ -238,6 +238,9 @@ h2{margin:6px 0 0;font-size:13px;color:#56635f;display:flex;align-items:center;g
     corps += '</main>'
     return page('D — Étagères', css, corps)
 
-for nom, f in [('A-atelier', atelier), ('B-carnet', carnet), ('C-net', net), ('D-etageres', etageres)]:
-    open(os.path.join(ICI, nom + '.html'), 'w').write(f())
-print('ok')
+if __name__ == '__main__':
+    for nom, f in [('A-atelier', atelier), ('B-carnet', carnet), ('C-net', net), ('D-etageres', etageres)]:
+        open(os.path.join(ICI, nom + '.html'), 'w').write(f())
+    import variantes_c
+    variantes_c.ecrire()
+    print('ok')
