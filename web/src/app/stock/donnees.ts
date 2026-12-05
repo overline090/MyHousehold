@@ -69,3 +69,25 @@ export function peremptionEnClair(jour: string, aujourdHui: string): { texte: st
   const d = new Date(`${jour}T12:00:00Z`);
   return { texte: `${d.getUTCDate() === 1 ? '1er' : d.getUTCDate()} ${MOIS[d.getUTCMonth()]} ${d.getUTCFullYear()}`, alerte: false };
 }
+
+const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
+/** « 17 déc. 2026 ». */
+export function dateCourte(jour: string): string {
+  const d = new Date(`${jour}T12:00:00Z`);
+  return `${d.getUTCDate() === 1 ? '1er' : d.getUTCDate()} ${MOIS_COURTS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/** « Mars 2027 » : assez pour une ligne de liste, quand la date est loin. */
+export function moisEtAnnee(jour: string): string {
+  const d = new Date(`${jour}T12:00:00Z`);
+  const m = MOIS[d.getUTCMonth()];
+  return `${m[0].toUpperCase()}${m.slice(1)} ${d.getUTCFullYear()}`;
+}
+
+/** L'état d'un article, qui colore sa ligne : rouge s'il faut agir, ambre s'il faut y penser. */
+export function etatDeLArticle(a: Article): 'rouge' | 'ambre' | null {
+  if (a.expired || a.toBuy) return 'rouge';
+  if (a.expiresSoon) return 'ambre';
+  return null;
+}

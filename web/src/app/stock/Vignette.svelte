@@ -46,7 +46,7 @@
 <style>
   .vignette {
     flex: none;
-    border-radius: 10px;
+    border-radius: 8px;
     display: inline-flex;
     align-items: center;
     justify-content: center;

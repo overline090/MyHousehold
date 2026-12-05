@@ -209,7 +209,7 @@
     z-index: 5;
     background: #1c2624;
     color: #fff;
-    border-radius: 12px;
+    border-radius: 8px;
     padding: 5px;
     display: flex;
     gap: 2px;
@@ -249,7 +249,7 @@
     transform: translateX(-50%);
     background: #1c2624;
     color: #fff;
-    border-radius: 999px;
+    border-radius: 8px;
     padding: 9px 18px;
     font-size: 13px;
     font-weight: 600;

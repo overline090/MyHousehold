@@ -272,11 +272,13 @@ export class StockService {
   }
 
   /** + ou − depuis la liste. La quantité ne descend pas sous zéro, et l'historique le garde. */
-  async adjust(id: string, delta: number, actorId?: string) {
+  async adjust(id: string, delta: number, actorId?: string, note?: string) {
     const avant = await this.requireItem(id);
     const apres = Math.max(0, avant.quantity + delta);
     if (apres !== avant.quantity) {
-      await this.prisma.stockMovement.create({ data: { itemId: id, delta: apres - avant.quantity, actorId: actorId ?? null } });
+      await this.prisma.stockMovement.create({
+        data: { itemId: id, delta: apres - avant.quantity, note: note?.trim() || null, actorId: actorId ?? null },
+      });
     }
     return this.updateItem(id, { quantity: apres });
   }

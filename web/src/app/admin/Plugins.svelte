@@ -95,14 +95,14 @@
 
   .filtres button {
     min-height: 36px;
-    border-radius: 999px;
+    border-radius: var(--rayon);
     padding: 0 14px;
   }
 
   .filtres button.actif {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--accent-encre);
     font-weight: 600;
   }
 
@@ -115,7 +115,7 @@
   .carte {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 14px;
+    border-radius: 8px;
     padding: 16px 18px;
     display: flex;
     flex-direction: column;
@@ -167,12 +167,12 @@
   }
 
   .ok {
-    color: #15803d;
+    color: var(--accent);
     font-size: 13px;
   }
 
   .erreur {
-    color: #b91c1c;
+    color: var(--rouge);
     font-size: 13px;
   }
 

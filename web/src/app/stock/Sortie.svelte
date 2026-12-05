@@ -42,10 +42,10 @@
     else delete pris[a.id];
   }
 
-  function changer(a: Article, delta: number) {
-    const q = (pris[a.id] ?? 0) + delta;
-    if (q <= 0) delete pris[a.id];
-    else pris[a.id] = Math.min(q, Math.max(a.quantity, 1));
+  /** Une quantité tapée : au moins 1, jamais plus que le stock. */
+  function fixer(a: Article, valeur: number) {
+    if (!Number.isFinite(valeur)) return;
+    pris[a.id] = Math.min(Math.max(1, Math.round(valeur)), Math.max(a.quantity, 1));
   }
 
   async function valider() {
@@ -91,10 +91,17 @@
             <span class="nom"><b>{a.name}</b><span class="muet">en stock : {a.quantity}</span></span>
           </label>
           {#if q > 0}
-            <span class="compteur">
-              <button aria-label={`Une de moins : ${a.name}`} onclick={() => changer(a, -1)}>−</button>
-              <b>{q}</b>
-              <button aria-label={`Une de plus : ${a.name}`} disabled={q >= a.quantity} onclick={() => changer(a, 1)}>+</button>
+            <span class="quantite">
+              <button aria-label={`Une de moins : ${a.name}`} disabled={q <= 1} onclick={() => fixer(a, q - 1)}>−</button>
+              <input
+                type="number"
+                min="1"
+                max={a.quantity}
+                value={q}
+                aria-label={`Quantité : ${a.name}`}
+                onchange={(e) => fixer(a, (e.currentTarget as HTMLInputElement).valueAsNumber)}
+              />
+              <button aria-label={`Une de plus : ${a.name}`} disabled={q >= a.quantity} onclick={() => fixer(a, q + 1)}>+</button>
             </span>
           {/if}
         </div>
@@ -104,12 +111,12 @@
     </div>
 
     <label class="note">
-      Note <span class="muet">(facultative : pour qui, pourquoi)</span>
-      <input bind:value={note} maxlength="300" placeholder="Pour la fièvre de Lou" />
+      <span>Raison <span class="muet">(facultatif : pour qui, pourquoi)</span></span>
+      <textarea bind:value={note} rows="2" maxlength="300" placeholder="Pour la fièvre de Lou"></textarea>
     </label>
 
     {#if sousLeMinimum.length}
-      <div class="encadre avertissement">
+      <div class="encadre alerte">
         Passera sous le minimum, donc « À racheter » : {sousLeMinimum.join(', ')}.
       </div>
     {/if}
@@ -120,7 +127,7 @@
     <span class="muet resume">{lignes.length} article{lignes.length > 1 ? 's' : ''} · {unites} unité{unites > 1 ? 's' : ''}</span>
     <span class="espace"></span>
     <button type="button" onclick={onFermer}>Annuler</button>
-    <button type="button" class="primaire" disabled={envoi || !lignes.length} onclick={valider}>Valider la sortie</button>
+    <button type="button" class="primaire" disabled={envoi || !lignes.length} onclick={valider}>Déclarer la sortie</button>
   </div>
 </div>
 
@@ -131,7 +138,7 @@
     z-index: 20;
     border: none;
     border-radius: 0;
-    background: rgba(16, 23, 21, 0.25);
+    background: var(--voile);
   }
 
   .panneau {
@@ -166,7 +173,7 @@
     width: 36px;
     padding: 0;
     border: none;
-    border-radius: 50%;
+    border-radius: var(--rayon);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -207,21 +214,20 @@
 
   .puces button {
     min-height: 34px;
-    border-radius: 999px;
-    padding: 0 14px;
+    padding: 0 12px;
     font-size: 13px;
   }
 
   .puces button.actif {
-    background: var(--accent);
+    background: var(--accent-doux);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--accent-sombre);
     font-weight: 600;
   }
 
   .liste {
     border: 1px solid var(--trait);
-    border-radius: 12px;
+    border-radius: 8px;
     overflow: hidden;
   }
 
@@ -250,7 +256,7 @@
     min-width: 0;
   }
 
-  .ligne input {
+  .ligne input[type='checkbox'] {
     width: 18px;
     height: 18px;
     min-height: 0;
@@ -267,25 +273,43 @@
     font-size: 12px;
   }
 
-  .compteur {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  .quantite {
+    display: inline-flex;
+    flex: none;
+    border: 1px solid var(--trait-net);
+    border-radius: var(--rayon);
+    overflow: hidden;
+    background: var(--surface);
   }
 
-  .compteur button {
-    width: 30px;
-    height: 30px;
-    min-height: 30px;
+  .quantite button {
+    width: 32px;
+    min-height: 34px;
     padding: 0;
-    border-radius: 8px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
   }
 
-  .avertissement {
-    background: #fff7ed;
-    border-color: #fed7aa;
-    color: #9a3412;
-    font-size: 13px;
+  .quantite input {
+    width: 52px;
+    min-height: 34px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    border-left: 1px solid var(--trait);
+    border-right: 1px solid var(--trait);
+    border-radius: 0;
+    text-align: center;
+    font-weight: 700;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  .quantite input::-webkit-inner-spin-button,
+  .quantite input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
   }
   .note {
     display: flex;

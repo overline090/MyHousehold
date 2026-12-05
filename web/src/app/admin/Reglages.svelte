@@ -206,7 +206,7 @@
   .carte {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 14px;
+    border-radius: 8px;
     padding: 16px 18px;
     display: flex;
     flex-direction: column;
@@ -269,7 +269,7 @@
   .segment {
     display: flex;
     border: 1px solid var(--trait-net);
-    border-radius: 10px;
+    border-radius: var(--rayon);
     overflow: hidden;
   }
 
@@ -303,19 +303,19 @@
   }
 
   .ok {
-    color: #15803d;
+    color: var(--accent);
     font-size: 13px;
   }
 
   .erreur {
-    color: #b91c1c;
+    color: var(--rouge);
     font-size: 13px;
   }
 
   .tableau {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 16px;
+    border-radius: 8px;
     overflow: hidden;
   }
 

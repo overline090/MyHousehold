@@ -145,7 +145,7 @@
   .carte-choix {
     flex: 1 1 280px;
     border: 1px solid var(--trait-net);
-    border-radius: 12px;
+    border-radius: 8px;
     padding: 20px;
     display: flex;
     flex-direction: column;

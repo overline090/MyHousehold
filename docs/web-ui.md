@@ -1,7 +1,7 @@
 # Interface web du serveur
 
-> **État** : l'**assistant d'installation**, la **connexion**, le **cadre** (barre
-> d'outils, navigation repliable, disposition téléphone), l'**accueil en tuiles
+> **État** : l'**assistant d'installation**, la **connexion**, le **cadre** (menu vert
+> foncé à gauche, déplié ou replié, le compte en bas ; disposition téléphone), l'**accueil en tuiles
 > personnalisables** la page **Tâches** (liste par groupe, fiche complète, validation, détails mis en forme)
 > l'**Agenda** (mois, semaine, jour, liste, fiche d'un rendez-vous), le **Foyer** (membres,
 > ce qui a été fait ce mois-ci, réglages en lecture), **Mon profil**, **Mes appareils**,
@@ -78,14 +78,23 @@ administrateur du serveur (`MANAGE_SERVER`) les active pour tout le foyer. **Ges
 page Stock et la tuile « À racheter » : des tableaux (garde-manger, salle de bain…)
 avec une icône, un emoji ou une image, rangés par **groupe** (la pharmacie : groupe A,
 groupe B — « Groupes du tableau »), et des articles avec quantité, minimum, péremption, lien
-pour racheter et détail. Sous le minimum, l'article passe « À racheter » ; à 15 jours
-de sa péremption, « Bientôt périmé ». « Retirer », sur chaque ligne, sort un article en un
-clic avec une note facultative (pour qui, pourquoi), gardée dans l'historique de sa
-fiche. Un article peut porter un **code-barres ou un QR code** (saisi dans sa fiche) :
-scanné dans l'app, il ouvre « Retirer ». « Déclarer une sortie » retire d'un coup ce qu'on a pris, dans un ou plusieurs tableaux, et prévient de ce qui passera sous le
-minimum.
+pour racheter et détail. La page Stock montre les tableaux dans une colonne, et pour le
+tableau choisi trois compteurs qui filtrent (articles, à racheter, bientôt périmés). Sous le
+minimum, l'article passe « À racheter » et sa ligne en rouge ; à 15 jours de sa péremption,
+« Bientôt périmé », en ambre. Les groupes n'ont pas de fond : seule la couleur d'une ligne
+dit qu'il faut agir. **Chaque entrée et chaque sortie se déclare** — « Entrée » et
+« Sortie » sur chaque ligne : une quantité (au moins 1, jamais plus que le stock pour une
+sortie) et une raison facultative, gardée dans l'historique. Pas de « + / − » qui change
+le stock en douce : la quantité ne se saisit à la main qu'à la création de l'article. Un
+clic sur l'article ouvre sa **fiche** : le stock et le minimum, Entrée, Sortie, Modifier,
+la poubelle, la péremption, le **code-barres** (en chiffres ou dessiné — EAN-13, EAN-8,
+UPC-A, sinon Code 128 ; le choix se retient), le lien pour racheter, le **détail** et les
+entrées et sorties. Un code-barres ou un QR code, scanné dans l'app ou tapé par une
+douchette dans « Lire un code-barres », ouvre la sortie de l'article. « Déclarer une
+sortie » retire d'un coup ce qu'on a pris, dans un ou plusieurs tableaux, et prévient de ce
+qui passera sous le minimum. La poubelle rouge demande confirmation.
 
-Ce qu'elle ne fait **pas** : notifications push, mode hors-ligne, scan de QR code.
+Ce qu'elle ne fait **pas** : notifications push, mode hors-ligne, scan par l'appareil photo.
 Ce sont des choses de téléphone, et prétendre les faire au navigateur donnerait une
 version dégradée de l'app.
 
@@ -106,6 +115,17 @@ avec `?client=web`, qui pose le jeton de rafraîchissement dans un cookie
 `httpOnly; Secure; SameSite=Strict` au lieu de le renvoyer dans le corps. Le jeton
 d'accès, lui, reste en mémoire de la page. Même modèle de rotation, même détection de
 rejeu.
+
+## Le style
+
+Sobre et net (maquettes validées : `docs/mockups/style/`, direction **C6**) : coins à
+6–8 px, pas de boutons en pilule, une couleur d'accent (sarcelle) et, pour dire l'état,
+le rouge (à faire, à racheter, en retard) et l'ambre (bientôt). Le menu est une colonne
+vert foncé, la même en thème clair et sombre : le foyer en haut, avec le bouton pour le
+replier ; les pages ; puis Préférences, À propos et le compte (photo, nom, statut), qui
+ouvre le menu du compte. Chaque page a son titre en tête, avec ses boutons et un seul
+« + » à droite. Les couleurs passent toutes par les jetons de `web/src/styles.css`, si
+bien que le thème sombre suit sans exception.
 
 ## Accessibilité et confort
 

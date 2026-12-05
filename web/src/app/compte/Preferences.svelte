@@ -76,7 +76,7 @@
   .carte {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 16px;
+    border-radius: 8px;
     padding: 18px 20px;
     display: flex;
     flex-direction: column;
@@ -93,7 +93,7 @@
   .segment {
     display: flex;
     border: 1px solid var(--trait-net);
-    border-radius: 10px;
+    border-radius: var(--rayon);
     overflow: hidden;
   }
 
@@ -141,7 +141,7 @@
   }
 
   .ok {
-    color: #15803d;
+    color: var(--accent);
     margin-left: 8px;
   }
 </style>

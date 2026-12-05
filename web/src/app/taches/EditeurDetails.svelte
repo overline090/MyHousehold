@@ -201,7 +201,7 @@
 <style>
   .editeur {
     border: 1px solid var(--trait-net);
-    border-radius: 10px;
+    border-radius: var(--rayon);
     background: var(--surface);
     font-weight: 400;
     color: var(--encre);
@@ -223,7 +223,7 @@
     padding: 4px 6px;
     border-bottom: 1px solid var(--trait);
     background: var(--surface-douce);
-    border-radius: 10px 10px 0 0;
+    border-radius: var(--rayon) var(--rayon) 0 0;
     flex-wrap: wrap;
   }
 
@@ -281,7 +281,7 @@
     left: 0;
     background: var(--surface);
     border: 1px solid var(--trait-net);
-    border-radius: 12px;
+    border-radius: 8px;
     padding: 10px;
     box-shadow: 0 12px 30px rgba(16, 23, 21, 0.18);
     display: flex;
@@ -364,7 +364,7 @@
     font-size: 12px;
     font-weight: 500;
     border: 1px solid var(--trait-net);
-    border-radius: 999px;
+    border-radius: 4px;
     padding: 2px 10px;
     color: var(--encre-douce);
     background: var(--surface);

@@ -292,13 +292,13 @@
   }
 
   .rouge {
-    color: #b91c1c;
+    color: var(--rouge);
   }
 
   .tableau {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 16px;
+    border-radius: 8px;
     overflow: hidden;
   }
 
@@ -364,7 +364,7 @@
     font-size: 12px;
     font-weight: 600;
     border: 1px solid var(--trait-net);
-    border-radius: 999px;
+    border-radius: 4px;
     padding: 2px 10px;
     background: var(--surface-douce);
   }
@@ -384,13 +384,13 @@
   }
 
   button.lien.danger {
-    color: #b91c1c;
+    color: var(--rouge);
   }
 
   .carte {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 14px;
+    border-radius: 8px;
     padding: 14px 16px;
     display: flex;
     flex-direction: column;
@@ -402,7 +402,7 @@
   }
 
   .alerte-carte {
-    border-color: #fecaca;
+    border-color: var(--rouge-trait);
   }
 
   .invitation {
@@ -437,15 +437,15 @@
   }
 
   .danger-bouton {
-    color: #b91c1c;
-    border-color: #fecaca;
+    color: var(--rouge);
+    border-color: var(--rouge-trait);
     align-self: flex-start;
   }
 
   button.supprimer {
-    background: #b91c1c;
-    border-color: #b91c1c;
-    color: #fff;
+    background: var(--rouge);
+    border-color: var(--rouge);
+    color: var(--rouge-encre);
   }
 
   .voile {
@@ -454,7 +454,7 @@
     z-index: 20;
     border: none;
     border-radius: 0;
-    background: rgba(16, 23, 21, 0.25);
+    background: var(--voile);
   }
 
   .panneau {
@@ -491,7 +491,7 @@
     width: 36px;
     padding: 0;
     border: none;
-    border-radius: 50%;
+    border-radius: var(--rayon);
     display: flex;
     align-items: center;
     justify-content: center;

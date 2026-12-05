@@ -174,6 +174,12 @@ export class AdjustDto {
   @Min(-100000)
   @Max(100000)
   delta!: number;
+
+  @ApiPropertyOptional({ example: 'Courses du samedi', description: 'D’où ça vient, pourquoi : reste dans l’historique de l’article.' })
+  @IsOptional()
+  @IsString()
+  @Length(0, 300)
+  note?: string;
 }
 
 export class SortieLigneDto {

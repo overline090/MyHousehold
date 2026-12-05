@@ -193,7 +193,7 @@
   .carte {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 16px;
+    border-radius: 8px;
     padding: 18px 20px;
     display: flex;
     flex-direction: column;
@@ -242,7 +242,7 @@
     font-size: 12px;
     font-weight: 600;
     border: 1px solid var(--trait-net);
-    border-radius: 999px;
+    border-radius: 4px;
     padding: 2px 10px;
   }
 
@@ -267,23 +267,23 @@
   }
 
   button.lien.danger {
-    color: #b91c1c;
+    color: var(--rouge);
     align-self: flex-start;
   }
 
   button.supprimer {
-    background: #b91c1c;
-    border-color: #b91c1c;
-    color: #fff;
+    background: var(--rouge);
+    border-color: var(--rouge);
+    color: var(--rouge-encre);
   }
 
   .erreur {
-    color: #b91c1c;
+    color: var(--rouge);
     font-size: 13px;
   }
 
   .ok {
-    color: #15803d;
+    color: var(--accent);
     font-size: 13px;
   }
 

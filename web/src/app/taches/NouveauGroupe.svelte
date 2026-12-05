@@ -118,7 +118,7 @@
     transform: translate(-50%, -50%);
     width: min(400px, calc(100vw - 24px));
     background: var(--surface);
-    border-radius: 18px;
+    border-radius: 8px;
     padding: 20px 22px;
     display: flex;
     flex-direction: column;
@@ -141,7 +141,7 @@
     width: 36px;
     padding: 0;
     border: none;
-    border-radius: 50%;
+    border-radius: var(--rayon);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -166,7 +166,7 @@
   }
 
   .danger {
-    color: #b91c1c;
+    color: var(--rouge);
   }
 
   .boutons {

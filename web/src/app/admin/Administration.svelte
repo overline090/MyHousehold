@@ -84,7 +84,7 @@
     align-items: center;
     height: 38px;
     padding: 0 12px;
-    border-radius: 10px;
+    border-radius: var(--rayon);
     color: var(--encre-douce);
     text-decoration: none;
     font-size: 14px;

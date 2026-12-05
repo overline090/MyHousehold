@@ -225,7 +225,7 @@
   .carte {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 14px;
+    border-radius: 8px;
     padding: 16px 18px;
     display: flex;
     flex-direction: column;
@@ -266,13 +266,13 @@
   }
 
   .mal {
-    color: #b91c1c;
+    color: var(--rouge);
   }
 
   .bouton-lien {
     align-self: flex-start;
     border: 1px solid var(--trait-net);
-    border-radius: 999px;
+    border-radius: var(--rayon);
     padding: 8px 16px;
     color: var(--encre);
     text-decoration: none;

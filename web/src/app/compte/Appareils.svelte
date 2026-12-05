@@ -85,7 +85,7 @@
   .tableau {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 16px;
+    border-radius: 8px;
     overflow: hidden;
   }
 
@@ -131,7 +131,7 @@
   .icone {
     width: 36px;
     height: 36px;
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--surface-douce);
     display: flex;
     align-items: center;
@@ -160,7 +160,7 @@
     padding: 0;
     border: none;
     background: transparent;
-    color: #b91c1c;
+    color: var(--rouge);
     font-weight: 600;
   }
 </style>

@@ -2,20 +2,23 @@
   import { ApiError } from '../../lib/api';
   import Icone from '../../lib/Icone.svelte';
   import { api } from '../../lib/session.svelte';
-  import { imageDeLArticle, type Article, type Groupe, type Mouvement, type Tableau } from './donnees';
+  import { imageDeLArticle, type Article, type Groupe, type Tableau } from './donnees';
   import ChoixCouleur from '../../lib/ChoixCouleur.svelte';
   import ChoixIcone from '../../lib/ChoixIcone.svelte';
   import { ecrireIcone, lireIcone, texteValide, type SorteDIcone } from '../../lib/icones';
   import { COULEURS_STOCK } from './icones';
   import Vignette from './Vignette.svelte';
 
-  /** La fiche d'un article : image, nom, quantité et minimum, péremption, lien, détail. */
+  /**
+   * La fiche d'un article, à remplir : image, nom, minimum, péremption,
+   * lien, code-barres, détail. La quantité ne s'y saisit qu'à la création :
+   * ensuite, elle change par les entrées et les sorties déclarées.
+   */
   let {
     article,
     tableaux,
     groupes,
     tableauId,
-    lectureSeule,
     onFermer,
     onEnregistre,
   }: {
@@ -23,7 +26,6 @@
     tableaux: Tableau[];
     groupes: Groupe[];
     tableauId: string;
-    lectureSeule: boolean;
     onFermer: () => void;
     onEnregistre: () => void;
   } = $props();
@@ -39,17 +41,6 @@
     if (groupe && !groupesDuTableau.some((g) => g.id === groupe)) groupe = '';
   });
 
-  let historique = $state<Mouvement[]>([]);
-  $effect(() => {
-    if (!depart) return;
-    void api<Mouvement[]>(`/stock/items/${depart.id}/movements`)
-      .then((m) => (historique = m))
-      .catch(() => {});
-  });
-
-  function quand(iso: string): string {
-    return new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  }
   const lue = lireIcone(depart?.icon, 'boite');
   let sorteImage = $state<SorteDIcone>(depart?.hasImage ? 'image' : depart ? lue.sorte : 'icone');
   let icone = $state(lue.icone);
@@ -69,7 +60,6 @@
   let detail = $state(depart?.detail ?? '');
   let erreur = $state<string | null>(null);
   let envoi = $state(false);
-  let confirmer = $state(false);
 
   async function enregistrer(e: SubmitEvent) {
     e.preventDefault();
@@ -82,7 +72,7 @@
       name: nom.trim(),
       icon: ecrireIcone(sorteImage, icone, texte),
       color: couleur,
-      quantity: quantite,
+      ...(depart ? {} : { quantity: quantite }),
       minimum: avecMinimum ? minimum : null,
       expiresOn: avecPeremption && peremption ? peremption : null,
       link: avecLien && lien.trim() ? lien.trim() : null,
@@ -108,18 +98,6 @@
     }
   }
 
-  async function supprimer() {
-    if (!depart) return;
-    envoi = true;
-    try {
-      await api(`/stock/items/${depart.id}`, { method: 'DELETE' });
-      onEnregistre();
-    } catch (err) {
-      erreur = err instanceof ApiError ? err.message : 'Le serveur ne répond pas.';
-      envoi = false;
-    }
-  }
-
   const apercu = $derived(fichier ? URL.createObjectURL(fichier) : null);
 </script>
 
@@ -137,7 +115,7 @@
     <button type="button" class="fermer" aria-label="Fermer" onclick={onFermer}><Icone nom="fermer" taille={18} /></button>
   </div>
 
-  <fieldset class="corps-panneau" disabled={lectureSeule}>
+  <div class="corps-panneau">
     <div class="champ">
       <span>Image</span>
       <ChoixIcone bind:sorte={sorteImage} bind:icone bind:texte onImporter={() => entree?.click()} />
@@ -161,7 +139,7 @@
     <label>
       Code-barres ou QR code
       <input bind:value={code} maxlength="200" placeholder="Facultatif — 3401060145128" autocomplete="off" />
-      <span class="aide">Scanné dans l’app (Stock, bouton de scan), il ouvre « Retirer » pour cet article.</span>
+      <span class="aide">Scanné (dans l’app, ou avec une douchette sur le site), il ouvre « Sortie » pour cet article.</span>
     </label>
 
     {#if groupesDuTableau.length}
@@ -175,14 +153,12 @@
     {/if}
 
     <div class="deux">
-      <div class="champ">
-        <span>Quantité actuelle</span>
-        <div class="compteur">
-          <button type="button" onclick={() => (quantite = Math.max(0, quantite - 1))}>−</button>
-          <input type="number" min="0" bind:value={quantite} aria-label="Quantité" />
-          <button type="button" onclick={() => (quantite += 1)}>+</button>
-        </div>
-      </div>
+      {#if !depart}
+        <label>
+          Quantité de départ
+          <input type="number" min="0" step="1" bind:value={quantite} />
+        </label>
+      {/if}
       <div class="champ">
         <label class="interrupteur"><input type="checkbox" bind:checked={avecMinimum} /> Minimum</label>
         {#if avecMinimum}<input type="number" min="0" bind:value={minimum} aria-label="Minimum" />{/if}
@@ -199,44 +175,15 @@
       {#if avecLien}<input type="url" bind:value={lien} placeholder="https://…" aria-label="Lien" />{/if}
     </div>
 
-    <label>Détail<textarea bind:value={detail} rows="2" maxlength="500" placeholder="Facultatif"></textarea></label>
-
-    {#if historique.length}
-      <div class="champ">
-        <span>Dernières entrées et sorties</span>
-        <ul class="historique">
-          {#each historique as m (m.id)}
-            <li>
-              <b class:sortie={m.delta < 0}>{m.delta > 0 ? `+${m.delta}` : m.delta}</b>
-              <span class="quoi">
-                {#if m.note}<span>« {m.note} »</span>{/if}
-                <span class="muet">{m.actor?.firstName ?? 'Quelqu’un'} · {quand(m.createdAt)}</span>
-              </span>
-            </li>
-          {/each}
-        </ul>
-      </div>
-    {/if}
+    <label>Détail<textarea bind:value={detail} rows="5" maxlength="500" placeholder="Facultatif — posologie, où le ranger, pour qui…"></textarea></label>
 
     {#if erreur}<div class="encadre alerte">{erreur}</div>{/if}
-  </fieldset>
+  </div>
 
   <div class="pied-panneau">
-    {#if !lectureSeule}
-      {#if depart}
-        {#if confirmer}
-          <button type="button" class="danger" disabled={envoi} onclick={supprimer}>Supprimer pour de bon</button>
-        {:else}
-          <button type="button" class="danger" onclick={() => (confirmer = true)}>Supprimer</button>
-        {/if}
-      {/if}
-      <span class="espace"></span>
-      <button type="button" onclick={onFermer}>Annuler</button>
-      <button type="submit" class="primaire" disabled={envoi || !nom.trim() || (sorteImage === 'perso' && !texteValide(texte.trim()))}>Enregistrer</button>
-    {:else}
-      <span class="espace"></span>
-      <button type="button" onclick={onFermer}>Fermer</button>
-    {/if}
+    <span class="espace"></span>
+    <button type="button" onclick={onFermer}>Annuler</button>
+    <button type="submit" class="primaire" disabled={envoi || !nom.trim() || (sorteImage === 'perso' && !texteValide(texte.trim()))}>Enregistrer</button>
   </div>
 </form>
 
@@ -247,7 +194,7 @@
     z-index: 20;
     border: none;
     border-radius: 0;
-    background: rgba(16, 23, 21, 0.25);
+    background: var(--voile);
   }
 
   .panneau {
@@ -280,7 +227,7 @@
   .apercu {
     width: 44px;
     height: 44px;
-    border-radius: 10px;
+    border-radius: 8px;
     object-fit: cover;
   }
 
@@ -289,7 +236,7 @@
     width: 36px;
     padding: 0;
     border: none;
-    border-radius: 50%;
+    border-radius: var(--rayon);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -316,10 +263,6 @@
 
   .espace {
     flex: 1;
-  }
-
-  .danger {
-    color: #b91c1c;
   }
 
   label,
@@ -352,71 +295,9 @@
     gap: 14px;
   }
 
-
-
-
-
-
-
-
-
-
-
-  .compteur {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .compteur button {
-    width: 36px;
-    padding: 0;
-  }
-
-  .compteur input {
-    text-align: center;
-    width: 70px;
-  }
-
   textarea {
     font: inherit;
     font-weight: 400;
-  }
-  .historique {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--trait);
-    border-radius: 10px;
-    font-weight: 400;
-  }
-
-  .historique li {
-    display: flex;
-    gap: 12px;
-    align-items: baseline;
-    padding: 8px 12px;
-    border-top: 1px solid var(--trait);
-    font-size: 13px;
-    color: var(--encre);
-  }
-
-  .historique li:first-child {
-    border-top: none;
-  }
-
-  .historique b {
-    min-width: 34px;
-    color: #15803d;
-  }
-
-  .historique b.sortie {
-    color: #b45309;
-  }
-
-  .historique .quoi {
-    display: flex;
-    flex-direction: column;
   }
   .aide {
     font-size: 12px;

@@ -546,7 +546,7 @@ PLUGIN_DISABLED`.
 | `GET` | `/stock/to-buy` | `VIEW` | Sous le minimum ou périmés dans les 15 jours, avec `boardName` |
 | `POST` | `/stock/items` | `MANAGE_TASKS` | `{ boardId, groupId?, barcode?, name, icon?, color?, quantity?, minimum?, expiresOn?, link?, detail? }` — `groupId`, un groupe du même tableau ; `barcode`, un code-barres ou le contenu d'un QR code, propre à un seul article (`409 BARCODE_ALREADY_USED` sinon) |
 | `PATCH`/`DELETE` | `/stock/items/:id` | `MANAGE_TASKS` | |
-| `POST` | `/stock/items/:id/adjust` | `COMPLETE_TASKS` | `{ delta }` — jamais sous zéro |
+| `POST` | `/stock/items/:id/adjust` | `COMPLETE_TASKS` | `{ delta, note? }` — une entrée (ou une correction), avec sa raison facultative (≤ 300) ; jamais sous zéro |
 | `PUT`/`DELETE`/`GET` | `/stock/items/:id/image` | `MANAGE_TASKS` / `VIEW` | |
 | `POST` | `/stock/out` | `COMPLETE_TASKS` | Déclarer une sortie : `{ items: [{ id, quantity }], note? }`, en une fois, inscrite au fil d'activité avec sa note |
 | `GET` | `/stock/items/:id/movements` | `VIEW` | Les 30 derniers mouvements : `{ id, delta, note, createdAt, actor: { id, firstName } }`, sorties en négatif |

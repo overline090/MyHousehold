@@ -547,7 +547,7 @@
   .tuile {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 16px;
+    border-radius: 8px;
     padding: 14px 16px;
     display: flex;
     flex-direction: column;
@@ -728,11 +728,11 @@
   .echange {
     position: absolute;
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-encre);
     font-size: 12px;
     font-weight: 700;
     padding: 3px 10px;
-    border-radius: 999px;
+    border-radius: var(--rayon);
     white-space: nowrap;
     pointer-events: none;
     z-index: 3;
@@ -781,7 +781,7 @@
     right: 8px;
     top: -26px;
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-encre);
     font-size: 12px;
     font-weight: 700;
     padding: 2px 9px;
@@ -796,7 +796,7 @@
     width: 26px;
     height: 26px;
     padding: 0;
-    border-radius: 50%;
+    border-radius: var(--rayon);
     border: 1px solid var(--trait-net);
     display: flex;
     align-items: center;
@@ -808,7 +808,7 @@
     align-items: center;
     gap: 12px;
     border: 1px solid var(--trait);
-    border-radius: 12px;
+    border-radius: 8px;
     padding: 10px 12px;
   }
 
@@ -846,7 +846,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #fff;
+    color: var(--accent-encre);
   }
 
   .case.cochee {
@@ -866,19 +866,19 @@
     flex: none;
     font-size: 11px;
     font-weight: 600;
-    border-radius: 999px;
+    border-radius: 4px;
     padding: 3px 9px;
     white-space: nowrap;
   }
 
   .etiquette.urgente {
-    color: #fff;
-    background: #b91c1c;
+    color: var(--rouge-encre);
+    background: var(--rouge);
   }
 
   .etiquette.haute {
-    color: #991b1b;
-    background: #fee2e2;
+    color: var(--rouge);
+    background: var(--rouge-doux);
   }
 
   .etiquette.basse {
@@ -939,7 +939,7 @@
   }
 
   .vert {
-    color: #15803d;
+    color: var(--accent);
   }
 
   .jour-rdv {
@@ -975,7 +975,7 @@
   .ajout-tuile {
     grid-column: span 4;
     border: 2px dashed var(--trait-net);
-    border-radius: 16px;
+    border-radius: 8px;
     min-height: 120px;
     padding: 12px;
     display: flex;

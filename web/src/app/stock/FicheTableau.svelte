@@ -129,7 +129,7 @@
     z-index: 20;
     border: none;
     border-radius: 0;
-    background: rgba(16, 23, 21, 0.25);
+    background: var(--voile);
   }
 
   .panneau {
@@ -162,7 +162,7 @@
   .apercu {
     width: 44px;
     height: 44px;
-    border-radius: 10px;
+    border-radius: 8px;
     object-fit: cover;
   }
 
@@ -171,7 +171,7 @@
     width: 36px;
     padding: 0;
     border: none;
-    border-radius: 50%;
+    border-radius: var(--rayon);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -198,7 +198,7 @@
   }
 
   .danger {
-    color: #b91c1c;
+    color: var(--rouge);
   }
 
   .petit {

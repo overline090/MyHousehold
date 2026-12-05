@@ -132,14 +132,14 @@
 
   .filtres button {
     min-height: 36px;
-    border-radius: 999px;
+    border-radius: var(--rayon);
     padding: 0 14px;
   }
 
   .filtres button.actif {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--accent-encre);
     font-weight: 600;
   }
 
@@ -150,7 +150,7 @@
   .journal {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 16px;
+    border-radius: 8px;
     overflow: hidden;
   }
 

@@ -24,7 +24,7 @@
     width: 200px;
     max-width: 100%;
     background: #fff;
-    border-radius: 12px;
+    border-radius: 8px;
     padding: 8px;
   }
 

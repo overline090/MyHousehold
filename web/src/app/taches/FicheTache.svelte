@@ -423,7 +423,7 @@
     z-index: 20;
     border: none;
     border-radius: 0;
-    background: rgba(16, 23, 21, 0.25);
+    background: var(--voile);
   }
 
   .panneau {
@@ -458,7 +458,7 @@
     width: 36px;
     padding: 0;
     border: none;
-    border-radius: 50%;
+    border-radius: var(--rayon);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -489,7 +489,7 @@
   }
 
   .danger {
-    color: #b91c1c;
+    color: var(--rouge);
   }
 
   .champ {
@@ -510,7 +510,7 @@
   .segment {
     display: flex;
     border: 1px solid var(--trait-net);
-    border-radius: 10px;
+    border-radius: var(--rayon);
     overflow: hidden;
   }
 
@@ -581,7 +581,7 @@
     height: 36px;
     min-height: 0;
     padding: 0;
-    border-radius: 50%;
+    border-radius: var(--rayon);
     font-weight: 600;
   }
 
@@ -589,7 +589,7 @@
   .grille-mois button.actif {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--accent-encre);
   }
 
   .grille-mois {
@@ -626,7 +626,7 @@
     border: 1px solid var(--accent);
     background: var(--accent-doux);
     color: var(--accent-sombre);
-    border-radius: 999px;
+    border-radius: var(--rayon);
     padding: 3px 4px 3px 12px;
     font-size: 13px;
   }
@@ -646,7 +646,7 @@
     gap: 4px;
     font-size: 13px;
     padding: 10px 12px;
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--surface-douce);
     border: 1px solid var(--trait);
   }
@@ -679,7 +679,7 @@
     gap: 6px;
     min-height: 36px;
     padding: 0 12px 0 5px;
-    border-radius: 999px;
+    border-radius: var(--rayon);
     font-size: 13px;
     font-weight: 500;
   }
@@ -693,8 +693,8 @@
 
   .rang {
     background: var(--accent);
-    color: #fff;
-    border-radius: 999px;
+    color: var(--accent-encre);
+    border-radius: var(--rayon);
     font-size: 11px;
     min-width: 18px;
     text-align: center;

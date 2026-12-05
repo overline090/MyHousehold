@@ -7,66 +7,107 @@
  * coupée.
  */
 :root {
-  --fond: #e9edec;
+  --fond: #ffffff;
   --surface: #ffffff;
-  --surface-douce: #f6f8f7;
-  --encre: #16211e;
-  --encre-douce: #40524c;
-  --gris: #55655f;
-  --trait: #d7deeb;
-  --trait-net: #c9d3d0;
+  --surface-douce: #f6faf9;
+  --encre: #0d1211;
+  --encre-douce: #33403c;
+  --gris: #6b7773;
+  --trait: #e3e7e6;
+  --trait-net: #d3d9d7;
   --accent: #0f766e;
   --accent-sombre: #115e59;
-  --accent-doux: #e6f4f1;
+  --accent-doux: #e3f3f0;
   --accent-trait: #a7d9d1;
+  --accent-encre: #ffffff;
   --alerte: #b45309;
-  --alerte-fond: #fef3e2;
+  --alerte-fond: #fdf0e1;
   --alerte-trait: #f0c98a;
   --alerte-encre: #6b3c09;
-  --rayon: 10px;
+  --rouge: #dc2626;
+  --rouge-encre: #ffffff;
+  --rouge-doux: #fdecec;
+  --rouge-trait: #f5c2c2;
+  --ligne-rouge: #fdf1f1;
+  --ligne-ambre: #fdf6ea;
+  --rail: #0f3d39;
+  --rail-actif: #1f5d56;
+  --rail-encre: #9fc9c3;
+  --voile: rgba(13, 18, 17, 0.35);
+  --rayon: 6px;
 
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='clair']) {
-    --fond: #101715;
+    --fond: #121816;
     --surface: #18211f;
-    --surface-douce: #1d2725;
-    --encre: #e8efed;
-    --encre-douce: #c3d1cd;
-    --gris: #9bada8;
-    --trait: #2a3633;
-    --trait-net: #35443f;
+    --surface-douce: #161e1c;
+    --encre: #e6ecea;
+    --encre-douce: #c3cfcb;
+    --gris: #93a29e;
+    --trait: #26302d;
+    --trait-net: #34413d;
     --accent: #2dd4bf;
     --accent-sombre: #5eead4;
-    --accent-doux: #16302c;
+    --accent-doux: #123430;
     --accent-trait: #1f4a44;
+    --accent-encre: #06201d;
     --alerte: #fbbf24;
-    --alerte-fond: #2c2112;
+    --alerte-fond: #3a2a12;
     --alerte-trait: #4d3a16;
     --alerte-encre: #f3d9a4;
+    --rouge: #f87171;
+  --rouge-encre: #2a0808;
+    --rouge-encre: #2a0808;
+    --rouge-doux: #3a1717;
+    --rouge-trait: #6b2626;
+    --ligne-rouge: #2a1717;
+    --ligne-ambre: #2b2314;
+    --rail: #0a0e0d;
+    --rail-actif: #1f2b28;
+    --rail-encre: #7f8f8a;
+    --voile: rgba(0, 0, 0, 0.55);
   }
 }
 
 /* Le choix fait dans Préférences l'emporte sur celui de l'ordinateur. */
 :root[data-theme='sombre'] {
-  --fond: #101715;
+  --fond: #121816;
   --surface: #18211f;
-  --surface-douce: #1d2725;
-  --encre: #e8efed;
-  --encre-douce: #c3d1cd;
-  --gris: #9bada8;
-  --trait: #2a3633;
-  --trait-net: #35443f;
+  --surface-douce: #161e1c;
+  --encre: #e6ecea;
+  --encre-douce: #c3cfcb;
+  --gris: #93a29e;
+  --trait: #26302d;
+  --trait-net: #34413d;
   --accent: #2dd4bf;
   --accent-sombre: #5eead4;
-  --accent-doux: #16302c;
+  --accent-doux: #123430;
   --accent-trait: #1f4a44;
+  --accent-encre: #06201d;
   --alerte: #fbbf24;
-  --alerte-fond: #2c2112;
+  --alerte-fond: #3a2a12;
   --alerte-trait: #4d3a16;
   --alerte-encre: #f3d9a4;
+  --rouge: #f87171;
+  --rouge-doux: #3a1717;
+  --rouge-trait: #6b2626;
+  --ligne-rouge: #2a1717;
+  --ligne-ambre: #2b2314;
+  --rail: #0a0e0d;
+  --rail-actif: #1f2b28;
+  --rail-encre: #7f8f8a;
+  --voile: rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme='clair'] {
+  color-scheme: light;
+}
+
+:root[data-theme='sombre'] {
+  color-scheme: dark;
 }
 
 * {
@@ -104,9 +145,9 @@ p {
 button {
   font: inherit;
   cursor: pointer;
-  border-radius: 8px;
-  min-height: 44px;
-  padding: 11px 18px;
+  border-radius: var(--rayon);
+  min-height: 40px;
+  padding: 8px 16px;
   border: 1px solid var(--trait-net);
   background: var(--surface);
   color: var(--encre);
@@ -124,7 +165,7 @@ button:disabled {
 button.primaire {
   background: var(--accent);
   border-color: var(--accent);
-  color: #ffffff;
+  color: var(--accent-encre);
   font-weight: 600;
 }
 
@@ -145,9 +186,9 @@ select {
   color: var(--encre);
   background: var(--surface);
   border: 1px solid var(--trait-net);
-  border-radius: 8px;
-  padding: 11px 12px;
-  min-height: 44px;
+  border-radius: var(--rayon);
+  padding: 9px 12px;
+  min-height: 40px;
   width: 100%;
 }
 
@@ -175,9 +216,9 @@ legend {
 
 .carte {
   background: var(--surface);
-  border: 1px solid var(--trait-net);
-  border-radius: 12px;
-  padding: 24px;
+  border: 1px solid var(--trait);
+  border-radius: 8px;
+  padding: 22px;
 }
 
 .encadre {
@@ -223,4 +264,31 @@ legend {
   font-weight: 700;
   letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
+}
+
+textarea {
+  font: inherit;
+  color: var(--encre);
+  background: var(--surface);
+  border: 1px solid var(--trait-net);
+  border-radius: var(--rayon);
+  padding: 9px 12px;
+  width: 100%;
+  resize: vertical;
+}
+
+button.danger-plein {
+  color: var(--rouge);
+  border-color: var(--rouge-trait);
+  background: var(--rouge-doux);
+}
+
+button.danger-plein:hover:not(:disabled) {
+  border-color: var(--rouge);
+}
+
+/* Les cases à cocher et les interrupteurs prennent la couleur du foyer. */
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accent);
 }

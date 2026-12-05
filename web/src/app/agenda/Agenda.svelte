@@ -315,7 +315,7 @@
   .segment {
     display: flex;
     border: 1px solid var(--trait-net);
-    border-radius: 10px;
+    border-radius: var(--rayon);
     overflow: hidden;
   }
 
@@ -346,7 +346,7 @@
   .mois {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 16px;
+    border-radius: 8px;
     overflow: hidden;
   }
 
@@ -415,7 +415,7 @@
 
   .numero.aujourdhui {
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-encre);
   }
 
   .puce {
@@ -467,7 +467,7 @@
     gap: 12px;
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 14px;
+    border-radius: 8px;
     padding: 12px 14px;
   }
 
@@ -517,7 +517,7 @@
 
   .ajouter-jour {
     align-self: flex-start;
-    border-radius: 999px;
+    border-radius: var(--rayon);
   }
 
   .semaine-vue {

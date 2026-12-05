@@ -80,7 +80,7 @@
   li.faite .pastille {
     background: var(--accent);
     border-color: var(--accent);
-    color: #ffffff;
+    color: var(--accent-encre);
     font-weight: 600;
   }
 

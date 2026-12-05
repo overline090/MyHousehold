@@ -89,7 +89,7 @@
     height: 34px;
     border-radius: 50%;
     background: var(--accent);
-    color: #ffffff;
+    color: var(--accent-encre);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -115,7 +115,7 @@
     padding: 11px 18px;
     border-radius: 8px;
     background: var(--accent);
-    color: #ffffff;
+    color: var(--accent-encre);
     font-weight: 600;
     text-decoration: none;
   }

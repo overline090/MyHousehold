@@ -284,7 +284,7 @@
 
   .filtres button {
     min-height: 36px;
-    border-radius: 999px;
+    border-radius: var(--rayon);
     padding: 0 14px;
     font-size: 13px;
   }
@@ -292,7 +292,7 @@
   .filtres button.actif {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--accent-encre);
     font-weight: 600;
   }
 
@@ -301,7 +301,7 @@
     align-items: center;
     gap: 8px;
     border: 1px solid var(--trait-net);
-    border-radius: 999px;
+    border-radius: var(--rayon);
     padding: 0 14px;
     background: var(--surface);
     color: var(--gris);
@@ -326,7 +326,7 @@
   .tableau {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 16px;
+    border-radius: 8px;
     overflow: hidden;
   }
 
@@ -445,14 +445,14 @@
   .case.cochee {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--accent-encre);
     display: flex;
     align-items: center;
     justify-content: center;
   }
 
   .faite {
-    color: #15803d;
+    color: var(--accent);
     font-weight: 600;
   }
 
@@ -460,19 +460,19 @@
     flex: none;
     font-size: 11px;
     font-weight: 600;
-    border-radius: 999px;
+    border-radius: 4px;
     padding: 2px 9px;
     white-space: nowrap;
   }
 
   .etiquette.urgente {
-    color: #fff;
-    background: #b91c1c;
+    color: var(--rouge-encre);
+    background: var(--rouge);
   }
 
   .etiquette.haute {
-    color: #991b1b;
-    background: #fee2e2;
+    color: var(--rouge);
+    background: var(--rouge-doux);
   }
 
   .etiquette.basse,

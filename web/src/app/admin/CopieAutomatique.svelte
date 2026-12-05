@@ -201,7 +201,7 @@
   .tableau {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 16px;
+    border-radius: 8px;
     overflow: hidden;
   }
 
@@ -311,7 +311,7 @@
   .segment {
     display: flex;
     border: 1px solid var(--trait-net);
-    border-radius: 10px;
+    border-radius: var(--rayon);
     overflow: hidden;
   }
 
@@ -342,7 +342,7 @@
   }
 
   .danger {
-    color: #b91c1c;
+    color: var(--rouge);
   }
 
   button.lien {

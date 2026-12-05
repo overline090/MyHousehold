@@ -26,6 +26,16 @@
     fermer: '<path d="M6 6l12 12M18 6 6 18"/>',
     coche: '<path d="m5 12 5 5 9-10"/>',
     chercher: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+    replier: '<path d="M15 6l-6 6 6 6"/><path d="M20 4v16"/>',
+    deplier: '<path d="M9 6l6 6-6 6"/><path d="M4 4v16"/>',
+    entree: '<path d="M14 4h5v16h-5"/><path d="M9 8l4 4-4 4M13 12H3"/>',
+    sortie: '<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
+    poubelle: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/>',
+    scanner: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/>',
+    reglage:
+      '<circle cx="12" cy="12" r="3"/><path d="M10.3 3h3.4l.5 2.4 1.7 1 2.3-.8 1.7 3-1.8 1.6v2l1.8 1.6-1.7 3-2.3-.8-1.7 1-.5 2.4h-3.4l-.5-2.4-1.7-1-2.3.8-1.7-3 1.8-1.6v-2L3.9 9.6l1.7-3 2.3.8 1.7-1z"/>',
+    lien: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+    barres: '<path d="M4 5v14M7 5v14M10 5v14M14 5v14M16 5v14M20 5v14"/>',
   } as const;
   export type NomIcone = keyof typeof ICONES;
 </script>

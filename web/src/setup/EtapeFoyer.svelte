@@ -98,7 +98,7 @@
     font-weight: 600;
     color: var(--accent);
     background: var(--accent-doux);
-    border-radius: 999px;
+    border-radius: 4px;
     padding: 3px 9px;
   }
 

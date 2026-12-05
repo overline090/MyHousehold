@@ -726,9 +726,9 @@ check "une sortie garde sa note" "-1 Pour la fièvre de Lou" \
      curl -s "$BASE/stock/items/$DOLI/movements" -H "authorization: Bearer $WEB_TOKEN" | py "import json,sys; m=json.load(sys.stdin)[0]; print(m['delta'], m['note'])")"
 check "la note est dans le journal" "yes" "$(curl -s "$BASE/activity" -H "authorization: Bearer $WEB_TOKEN" | py "
 import json,sys; print('yes' if any('fièvre de Lou' in (e.get('summary') or '') for e in json.load(sys.stdin)['data']) else 'no')")"
-check "+ et − restent dans l'historique" "1 -1" \
-  "$(curl -s -o /dev/null -X POST "$BASE/stock/items/$DOLI/adjust" -H "authorization: Bearer $WEB_TOKEN" -H 'content-type: application/json' -d '{"delta":1}'; \
-     curl -s "$BASE/stock/items/$DOLI/movements" -H "authorization: Bearer $WEB_TOKEN" | py "import json,sys; m=json.load(sys.stdin); print(m[0]['delta'], m[1]['delta'])")"
+check "une entrée garde sa quantité et sa raison" "3 Courses du samedi -1" \
+  "$(curl -s -o /dev/null -X POST "$BASE/stock/items/$DOLI/adjust" -H "authorization: Bearer $WEB_TOKEN" -H 'content-type: application/json' -d '{"delta":3,"note":" Courses du samedi "}'; \
+     curl -s "$BASE/stock/items/$DOLI/movements" -H "authorization: Bearer $WEB_TOKEN" | py "import json,sys; m=json.load(sys.stdin); print(m[0]['delta'], m[0]['note'], m[1]['delta'])")"
 check "un article porte un code-barres" "3401060145128" \
   "$(curl -s -X PATCH "$BASE/stock/items/$DOLI" -H "authorization: Bearer $WEB_TOKEN" -H 'content-type: application/json' -d '{"barcode":" 3401060145128 "}' | field "['barcode']")"
 check "un code ne désigne qu'un article" "409" \

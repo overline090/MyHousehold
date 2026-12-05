@@ -246,7 +246,7 @@
     z-index: 20;
     border: none;
     border-radius: 0;
-    background: rgba(16, 23, 21, 0.25);
+    background: var(--voile);
   }
 
   .panneau {
@@ -281,7 +281,7 @@
     width: 36px;
     padding: 0;
     border: none;
-    border-radius: 50%;
+    border-radius: var(--rayon);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -312,7 +312,7 @@
   }
 
   .danger {
-    color: #b91c1c;
+    color: var(--rouge);
   }
 
   .champ {
@@ -353,7 +353,7 @@
   .segment {
     display: flex;
     border: 1px solid var(--trait-net);
-    border-radius: 10px;
+    border-radius: var(--rayon);
     overflow: hidden;
   }
 
@@ -389,7 +389,7 @@
     gap: 6px;
     min-height: 34px;
     padding: 0 12px 0 5px;
-    border-radius: 999px;
+    border-radius: var(--rayon);
     font-size: 13px;
     font-weight: 500;
   }

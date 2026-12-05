@@ -46,7 +46,7 @@
   .segment {
     display: flex;
     border: 1px solid var(--trait-net);
-    border-radius: 10px;
+    border-radius: var(--rayon);
     overflow: hidden;
   }
 
@@ -108,6 +108,6 @@
   }
 
   .aide.erreur {
-    color: #b91c1c;
+    color: var(--rouge);
   }
 </style>

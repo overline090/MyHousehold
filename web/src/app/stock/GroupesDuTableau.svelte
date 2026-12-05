@@ -133,7 +133,7 @@
     z-index: 20;
     border: none;
     border-radius: 0;
-    background: rgba(16, 23, 21, 0.25);
+    background: var(--voile);
   }
 
   .panneau {
@@ -168,7 +168,7 @@
     width: 36px;
     padding: 0;
     border: none;
-    border-radius: 50%;
+    border-radius: var(--rayon);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -190,7 +190,7 @@
 
   .liste {
     border: 1px solid var(--trait);
-    border-radius: 12px;
+    border-radius: 8px;
     overflow: hidden;
   }
 
@@ -263,7 +263,7 @@
   }
 
   .danger {
-    color: #b91c1c;
+    color: var(--rouge);
   }
 
   .vide {
@@ -282,7 +282,7 @@
     height: 40px;
     min-height: 40px;
     padding: 0;
-    border-radius: 50%;
+    border-radius: var(--rayon);
     display: flex;
     align-items: center;
     justify-content: center;

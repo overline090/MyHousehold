@@ -160,9 +160,9 @@
   .logo {
     width: 40px;
     height: 40px;
-    border-radius: 11px;
+    border-radius: 8px;
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-encre);
     display: flex;
     align-items: center;
     justify-content: center;

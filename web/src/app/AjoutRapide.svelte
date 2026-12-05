@@ -154,7 +154,7 @@
     transform: translate(-50%, -50%);
     width: min(480px, calc(100vw - 24px));
     background: var(--surface);
-    border-radius: 18px;
+    border-radius: 8px;
     padding: 20px 22px;
     display: flex;
     flex-direction: column;
@@ -168,7 +168,7 @@
       bottom: 0;
       transform: translateX(-50%);
       width: 100vw;
-      border-radius: 22px 22px 0 0;
+      border-radius: 10px 10px 0 0;
     }
   }
 
@@ -187,7 +187,7 @@
     width: 36px;
     padding: 0;
     border: none;
-    border-radius: 50%;
+    border-radius: var(--rayon);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -196,7 +196,7 @@
   .segment {
     display: flex;
     border: 1px solid var(--trait-net);
-    border-radius: 10px;
+    border-radius: var(--rayon);
     overflow: hidden;
   }
 
@@ -237,7 +237,7 @@
   .puces button {
     min-height: 36px;
     padding: 0 14px;
-    border-radius: 999px;
+    border-radius: var(--rayon);
     font-size: 13px;
   }
 

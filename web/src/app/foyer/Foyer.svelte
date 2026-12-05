@@ -132,7 +132,7 @@
   .membre {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 16px;
+    border-radius: 8px;
     padding: 20px 16px;
     display: flex;
     flex-direction: column;
@@ -150,7 +150,7 @@
     font-size: 12px;
     font-weight: 600;
     border: 1px solid var(--trait-net);
-    border-radius: 999px;
+    border-radius: 4px;
     padding: 2px 10px;
     color: var(--encre-douce);
   }
@@ -183,7 +183,7 @@
   .carte {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 16px;
+    border-radius: 8px;
     padding: 14px 18px;
     display: flex;
     flex-direction: column;

@@ -159,10 +159,10 @@ export class StockController {
 
   @Post('items/:id/adjust')
   @RequireRight(Right.COMPLETE_TASKS)
-  @ApiOperation({ summary: 'Une de plus, une de moins' })
+  @ApiOperation({ summary: 'Une entrée (ou une correction) : combien, et pourquoi si on veut' })
   async adjust(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AdjustDto, @CurrentUser() user: AuthenticatedUser) {
     await this.actif();
-    return this.stock.adjust(id, dto.delta, user.id);
+    return this.stock.adjust(id, dto.delta, user.id, dto.note);
   }
 
   @Get('items/:id/movements')

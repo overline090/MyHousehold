@@ -39,7 +39,7 @@
   );
   /** Le titre de la page en cours, au-dessus de ses boutons. */
   const titrePage = $derived(
-    [...PRINCIPALES, ...BAS, { chemin: '/administration', libelle: 'Administration' }].find((e) => estActive(e.chemin))
+    [...PRINCIPALES, ...BAS, { chemin: '/administration', libelle: 'Administration' }, { chemin: '/profil', libelle: 'Mon profil' }, { chemin: '/appareils', libelle: 'Mes appareils' }].find((e) => estActive(e.chemin))
       ?.libelle ?? '',
   );
 
@@ -87,6 +87,10 @@
     return chemin === '/' ? route.chemin === '/' : route.chemin.startsWith(chemin);
   }
 
+  function basculerCompte() {
+    menuCompte = !menuCompte;
+  }
+
   function ouvrir(chemin: string) {
     voletOuvert = false;
     menuCompte = false;
@@ -104,6 +108,30 @@
 
 {#snippet navigation(classe: string)}
   <nav class="nav {classe}" aria-label="Navigation principale">
+    <div class="tete-nav">
+      {#if classe === 'repliee'}
+        <button class="logo bouton-logo" aria-label="Déplier le menu" title="Déplier le menu" onclick={basculerNavigation}>
+          <Icone nom="maison" taille={18} />
+        </button>
+      {:else}
+        <a
+          class="marque"
+          href="/"
+          onclick={(e) => {
+            e.preventDefault();
+            ouvrir('/');
+          }}
+        >
+          <span class="logo"><Icone nom="maison" taille={18} /></span>
+          <b>{session.foyer?.name ?? 'MyHousehold'}</b>
+        </a>
+        {#if !telephone}
+          <button class="replier" aria-label="Replier le menu" title="Replier le menu" onclick={basculerNavigation}>
+            <Icone nom="replier" taille={16} />
+          </button>
+        {/if}
+      {/if}
+    </div>
     {#each PRINCIPALES as entree (entree.chemin)}
       {@render lien(entree)}
     {/each}
@@ -114,6 +142,15 @@
       {#each BAS as entree (entree.chemin)}
         {@render lien(entree)}
       {/each}
+      {#if session.utilisateur}
+        <button class="moi" aria-label="Mon compte" title={classe === 'repliee' ? 'Mon compte' : undefined} onclick={basculerCompte}>
+          <Photo membre={session.utilisateur} taille={34} />
+          <span class="libelle">
+            <b>{session.utilisateur.firstName} {session.utilisateur.lastName}</b>
+            <small>{session.utilisateur.status.name}</small>
+          </span>
+        </button>
+      {/if}
     </div>
   </nav>
 {/snippet}
@@ -129,60 +166,46 @@
       ouvrir(entree.chemin);
     }}
   >
-    <Icone nom={entree.icone} />
+    <Icone nom={entree.icone} taille={20} />
     <span class="libelle">{entree.libelle}</span>
-    {#if signal}<span class="pastille">1</span>{/if}
+    {#if signal}<span class="pastille" title="Une mise à jour du serveur est disponible">1</span>{/if}
   </a>
 {/snippet}
 
 <div class="cadre">
-  <header class="barre">
-    <button
-      class="icone"
-      aria-label={telephone ? 'Ouvrir le menu' : repliee ? 'Déplier le menu' : 'Replier le menu'}
-      onclick={basculerNavigation}
-    >
-      <Icone nom="menu" />
-    </button>
-    <a
-      class="marque"
-      href="/"
-      onclick={(e) => {
-        e.preventDefault();
-        ouvrir('/');
-      }}
-    >
-      <span class="logo"><Icone nom="maison" taille={18} /></span>
-      <b>{session.foyer?.name ?? 'MyHousehold'}</b>
-    </a>
-
-    <span class="espace"></span>
-    {#if majServeur}
-      <button
-        class="icone point"
-        title="Une mise à jour du serveur est disponible"
-        aria-label="Mise à jour du serveur disponible"
-        onclick={() => ouvrir('/administration/serveur')}
-      >
-        <Icone nom="maj" />
+  {#if telephone}
+    <header class="barre">
+      <button class="icone" aria-label="Ouvrir le menu" onclick={basculerNavigation}>
+        <Icone nom="menu" />
       </button>
-    {/if}
-    <button class="icone compte" aria-label="Mon compte" onclick={() => (menuCompte = !menuCompte)}>
-      {#if session.utilisateur}<Photo membre={session.utilisateur} taille={34} />{/if}
-    </button>
-  </header>
+      <a
+        class="marque"
+        href="/"
+        onclick={(e) => {
+          e.preventDefault();
+          ouvrir('/');
+        }}
+      >
+        <span class="logo"><Icone nom="maison" taille={18} /></span>
+        <b>{session.foyer?.name ?? 'MyHousehold'}</b>
+      </a>
+      <button class="icone compte" aria-label="Mon compte" onclick={basculerCompte}>
+        {#if session.utilisateur}<Photo membre={session.utilisateur} taille={34} />{/if}
+      </button>
+    </header>
+  {/if}
 
   <div class="dessous">
     {#if !telephone}
       {@render navigation(repliee ? 'repliee' : '')}
+      {#if barre.colonne}<aside class="colonne">{@render barre.colonne()}</aside>{/if}
     {/if}
     <main class="page">
-      <!-- Le bouton d'ajout est dans la page, à côté de son titre, et dit ce
-           qu'il crée : en haut à droite de l'écran, il changeait de sens
-           d'une page à l'autre. -->
-      {#if barre.actions || barre.ajouter}
+      {#if telephone && barre.colonne}<div class="colonne-haut">{@render barre.colonne()}</div>{/if}
+      <!-- Le bouton d'ajout est dans la page, à côté de son titre. -->
+      {#if titrePage || barre.titre}
         <div class="tete-page">
-          <h1>{titrePage}</h1>
+          <h1>{#if barre.titre}{@render barre.titre()}{:else}{titrePage}{/if}</h1>
           <div class="actions">
             {#if barre.actions}{@render barre.actions()}{/if}
             {#if barre.ajouter}
@@ -193,7 +216,7 @@
                 title={barre.ajouter.libelle}
                 onclick={barre.ajouter.faire}
               >
-                <Icone nom="plus" taille={22} />
+                <Icone nom="plus" taille={20} />
               </button>
             {/if}
           </div>
@@ -224,7 +247,7 @@
 
   {#if menuCompte && session.utilisateur}
     <button class="voile transparent" aria-label="Fermer" onclick={() => (menuCompte = false)}></button>
-    <div class="menu" role="menu">
+    <div class="menu" class:en-haut={telephone} class:replie={repliee && !telephone} role="menu">
       <div class="qui">
         <Photo membre={session.utilisateur} taille={42} />
         <div>
@@ -258,18 +281,107 @@
     flex-direction: column;
   }
 
-  .barre {
+  .dessous {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  .page {
+    flex: 1;
+    min-width: 0;
+    padding: 22px 30px 40px;
+  }
+
+  .colonne {
+    flex: 0 0 236px;
     position: sticky;
     top: 0;
-    z-index: 5;
-    height: 60px;
+    align-self: flex-start;
+    height: 100vh;
+    overflow: auto;
+    background: var(--surface-douce);
+    border-right: 1px solid var(--trait);
+    padding: 22px 14px;
+  }
+
+  .colonne-haut {
+    margin: -4px -14px 12px;
+    padding: 0 14px;
+    overflow-x: auto;
+  }
+
+  .tete-page {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+
+  .tete-page h1 {
+    flex: 1;
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .actions :global(button) {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 14px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .actions :global(button.icone-seule) {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .actions .ajouter {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  /* ── La navigation : un rail vert sombre, déplié ou replié sur ses icônes ── */
+  .nav {
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100vh;
     flex: none;
+    width: 232px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 12px;
+    background: var(--rail);
+    color: var(--rail-encre);
+  }
+
+  .tete-nav {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 0 16px 0 10px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--trait);
+    margin-bottom: 16px;
+    min-height: 34px;
   }
 
   .marque {
@@ -278,8 +390,8 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 15px;
-    color: var(--encre);
+    font-size: 14.5px;
+    color: #fff;
     text-decoration: none;
   }
 
@@ -291,134 +403,48 @@
 
   .logo {
     flex: none;
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--rayon);
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-encre);
     display: flex;
     align-items: center;
     justify-content: center;
   }
 
-  .actions {
-    display: flex;
-    gap: 8px;
-  }
-
-  .actions :global(button) {
-    min-height: 38px;
-    padding: 0 14px;
-    border-radius: 999px;
-    font-size: 13px;
-    font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  button.icone {
-    min-height: 40px;
-    width: 40px;
+  .bouton-logo {
+    min-height: 34px;
     padding: 0;
     border: none;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--encre-douce);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
   }
 
-  button.icone:hover {
-    background: var(--surface-douce);
-  }
-
-  button.icone.point::after {
-    content: '';
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--accent);
-    border: 2px solid var(--surface);
-  }
-
-  button.compte {
-    width: 44px;
-  }
-
-  .actions .ajouter {
-    width: 40px;
-    height: 40px;
-    min-height: 40px;
-    padding: 0;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .dessous {
-    flex: 1;
-    display: flex;
-    min-height: 0;
-  }
-
-  .page {
-    flex: 1;
-    min-width: 0;
-    padding: 20px 26px 40px;
-  }
-
-  .espace {
-    flex: 1;
-  }
-
-  .tete-page {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 16px;
-  }
-
-  .tete-page h1 {
-    flex: 1;
-    margin: 0;
-    font-size: 22px;
-  }
-
-  .tete-page .actions {
-    flex-wrap: wrap;
-  }
-
-  .nav {
-    position: sticky;
-    top: 60px;
-    align-self: flex-start;
-    height: calc(100vh - 60px);
+  .replier {
     flex: none;
-    width: 248px;
+    width: 30px;
+    min-height: 30px;
+    padding: 0;
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 14px 12px;
-    background: var(--surface);
-    border-right: 1px solid var(--trait);
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    color: var(--rail-encre);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .replier:hover:not(:disabled) {
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.4);
   }
 
   .nav a {
     display: flex;
     align-items: center;
     gap: 12px;
-    height: 40px;
+    height: 42px;
     padding: 0 12px;
-    border-radius: 999px;
-    color: var(--encre-douce);
+    border-radius: var(--rayon);
+    color: var(--rail-encre);
     text-decoration: none;
     font-size: 14px;
     font-weight: 500;
@@ -427,37 +453,86 @@
   }
 
   .nav a:hover {
-    background: var(--surface-douce);
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
   }
 
   .nav a.actif {
-    background: var(--accent-doux);
-    color: var(--accent-sombre);
+    background: var(--rail-actif);
+    color: #fff;
     font-weight: 600;
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 
   .pastille {
     margin-left: auto;
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 700;
-    color: #fff;
-    background: var(--accent);
-    border-radius: 999px;
-    padding: 1px 7px;
+    color: var(--rouge-encre);
+    background: var(--rouge);
+    border-radius: 5px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .nav .bas {
     margin-top: auto;
-    border-top: 1px solid var(--trait);
-    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding-top: 10px;
     display: flex;
     flex-direction: column;
     gap: 2px;
   }
 
+  .moi {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+    padding: 6px 8px;
+    min-height: 0;
+    border: none;
+    background: transparent;
+    color: #fff;
+    text-align: left;
+  }
+
+  .moi:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .moi .libelle {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 13.5px;
+    line-height: 1.3;
+  }
+
+  .moi b,
+  .moi small {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .moi small {
+    color: var(--rail-encre);
+    font-size: 12px;
+  }
+
   .nav.repliee {
-    width: 68px;
+    width: 64px;
     padding: 14px 10px;
+    align-items: center;
+  }
+
+  .nav.repliee .tete-nav {
+    justify-content: center;
   }
 
   .nav.repliee .libelle,
@@ -468,28 +543,68 @@
   .nav.repliee a {
     justify-content: center;
     padding: 0;
-    width: 48px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .nav.repliee .moi {
+    padding: 4px;
+    justify-content: center;
   }
 
   .nav.repliee a.signal::after {
     content: '';
     position: absolute;
-    top: 9px;
-    right: 11px;
+    top: 8px;
+    right: 8px;
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--accent);
-    border: 2px solid var(--surface);
+    background: var(--rouge);
+    border: 2px solid var(--rail);
+  }
+
+  /* ── Téléphone : une barre en haut, des onglets en bas, le rail dans un volet ── */
+  .barre {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    height: 56px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px 0 8px;
+    background: var(--rail);
+  }
+
+  .barre .marque {
+    color: #fff;
+  }
+
+  button.icone {
+    min-height: 40px;
+    width: 40px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  button.compte {
+    width: 44px;
   }
 
   .voile {
     position: fixed;
-    inset: 60px 0 0 0;
+    inset: 56px 0 0 0;
     z-index: 6;
     border: none;
     border-radius: 0;
-    background: rgba(16, 23, 21, 0.45);
+    background: var(--voile);
   }
 
   .voile.transparent {
@@ -499,7 +614,7 @@
 
   .volet {
     position: fixed;
-    top: 60px;
+    top: 56px;
     bottom: 0;
     left: 0;
     z-index: 7;
@@ -508,23 +623,33 @@
   .volet :global(.nav) {
     position: static;
     height: 100%;
-    width: 290px;
-    border-radius: 0 18px 0 0;
+    width: 280px;
   }
 
   .menu {
     position: fixed;
-    top: 56px;
-    right: 14px;
+    left: 240px;
+    bottom: 14px;
     z-index: 8;
     width: 280px;
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 14px;
-    box-shadow: 0 12px 32px rgba(16, 23, 21, 0.14);
+    border-radius: 8px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
     padding: 8px;
     display: flex;
     flex-direction: column;
+  }
+
+  .menu.replie {
+    left: 72px;
+  }
+
+  .menu.en-haut {
+    left: auto;
+    right: 12px;
+    top: 52px;
+    bottom: auto;
   }
 
   .menu .qui {
@@ -545,7 +670,6 @@
     background: transparent;
     min-height: 40px;
     padding: 0 10px;
-    border-radius: 10px;
     color: var(--encre-douce);
     text-align: left;
     font-size: 14px;
@@ -556,7 +680,7 @@
   }
 
   .menu button.danger {
-    color: #b91c1c;
+    color: var(--rouge);
   }
 
   .onglets {
@@ -585,10 +709,13 @@
     font-weight: 600;
   }
 
-
   @media (max-width: 760px) {
     .page {
       padding: 14px 14px 90px;
+    }
+
+    .tete-page h1 {
+      font-size: 22px;
     }
   }
 </style>

@@ -272,10 +272,10 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    background: #fef9e7;
-    border: 1px solid #f5d97a;
-    color: #7c4a03;
-    border-radius: 14px;
+    background: var(--alerte-fond);
+    border: 1px solid var(--alerte-trait);
+    color: var(--alerte-encre);
+    border-radius: 8px;
     padding: 10px 14px;
   }
 
@@ -286,7 +286,7 @@
   .matrice {
     background: var(--surface);
     border: 1px solid var(--trait);
-    border-radius: 16px;
+    border-radius: 8px;
     overflow: auto;
   }
 
@@ -340,7 +340,7 @@
     gap: 6px;
     min-height: 32px;
     padding: 0 12px;
-    border-radius: 999px;
+    border-radius: 4px;
     font-weight: 600;
     font-size: 13px;
   }
@@ -365,7 +365,7 @@
     z-index: 20;
     border: none;
     border-radius: 0;
-    background: rgba(16, 23, 21, 0.25);
+    background: var(--voile);
   }
 
   .panneau {
@@ -400,7 +400,7 @@
     width: 36px;
     padding: 0;
     border: none;
-    border-radius: 50%;
+    border-radius: var(--rayon);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -427,7 +427,7 @@
   }
 
   .danger {
-    color: #b91c1c;
+    color: var(--rouge);
   }
 
   label,
