@@ -18,6 +18,7 @@ import { HealthModule } from './health/health.module';
 import { ActivityModule } from './activity/activity.module';
 import { PluginsModule } from './plugins/plugins.module';
 import { StockModule } from './stock/stock.module';
+import { FichesModule } from './fiches/fiches.module';
 import { AdminModule } from './admin/admin.module';
 import { AgendaModule } from './agenda/agenda.module';
 import { AppointmentsModule } from './appointments/appointments.module';
@@ -57,6 +58,7 @@ function interfaceWeb(): DynamicModule[] {
         '/identity',
         '/app-release',
         '/setup/{*path}',
+        '/f/{*path}',
       ],
     }),
   ];
@@ -120,6 +122,7 @@ function interfaceWeb(): DynamicModule[] {
     HealthModule,
     PluginsModule,
     StockModule,
+    FichesModule,
   ],
   providers: [
     // Route protégée par défaut : c'est l'ouverture qui est explicite.

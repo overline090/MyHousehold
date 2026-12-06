@@ -12,12 +12,13 @@
   import Administration from './app/admin/Administration.svelte';
   import AVenir from './app/AVenir.svelte';
   import Stock from './app/stock/Stock.svelte';
+  import Fiches from './app/fiches/Fiches.svelte';
   import APropos from './app/APropos.svelte';
   import { ApiError, setupApi } from './lib/api';
   import { appliquerApparence, chargerPreferences, preferences } from './lib/preferences.svelte';
   import { aller, route } from './lib/route.svelte';
   import { chargerPlugins, pluginActif } from './lib/plugins.svelte';
-  import { restaurer, session } from './lib/session.svelte';
+  import { aLeDroit, restaurer, session } from './lib/session.svelte';
 
   /** Les pages dont la maquette est validée mais pas encore écrite. */
   const A_VENIR: Record<string, string> = {
@@ -92,6 +93,8 @@
       <Preferences />
     {:else if route.chemin.startsWith('/stock') && pluginActif('stock')}
       <Stock />
+    {:else if route.chemin.startsWith('/fiches') && pluginActif('fiches') && aLeDroit('MANAGE_TASKS')}
+      <Fiches />
     {:else if route.chemin.startsWith('/administration')}
       <Administration />
     {:else if page}

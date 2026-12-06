@@ -9,6 +9,11 @@ export default defineConfig({
     // chaque page.
     outDir: '../web-dist',
     emptyOutDir: true,
+    rollupOptions: {
+      // L'interface du foyer, et la page qu'ouvre le QR code d'une fiche :
+      // celle-ci ne charge que ce qu'il lui faut.
+      input: { index: 'index.html', fiche: 'fiche.html' },
+    },
   },
   server: {
     // En développement, l'API tourne à côté.
@@ -17,6 +22,7 @@ export default defineConfig({
       '/setup/': 'http://localhost:3000',
       '/health': 'http://localhost:3000',
       '/app-release': 'http://localhost:3000',
+      '/f/': 'http://localhost:3000',
     },
   },
 });

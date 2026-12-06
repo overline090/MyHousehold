@@ -229,6 +229,7 @@ model Household {
   appointments Appointment[]
   activities   ActivityLog[]
   stockBoards  StockBoard[]
+  fiches       Fiche[]
 
   @@map("household")
 }
@@ -806,4 +807,36 @@ model StockMovement {
 
   @@index([itemId, createdAt])
   @@map("stock_movement")
+}
+
+/// Une fiche : une petite page qui s'ouvre en scannant son QR code
+/// (la pharmacie, le Wi-Fi des invités). Le contenu en cours d'écriture
+/// et celui que voient les visiteurs sont séparés : rien ne change sur le
+/// téléphone d'un visiteur avant « Publier ».
+model Fiche {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  householdId   String    @db.Uuid
+  /// L'identifiant court de l'adresse : /f/<slug>.
+  slug          String    @unique
+  name          String
+  icon          String?
+  color         String?
+  /// { pages: [{ id, titre, blocs: [...] }] } : la première page est l'accueil.
+  draft         Json
+  published     Json?
+  publishedAt   DateTime? @db.Timestamptz
+  /// La clé du QR code en dépend : « Nouveau QR code » l'augmente, et les
+  /// QR codes déjà imprimés cessent de marcher.
+  keyGeneration Int       @default(0)
+  scanCount     Int       @default(0)
+  lastScanAt    DateTime? @db.Timestamptz
+  position      Int       @default(0)
+  createdAt     DateTime  @default(now()) @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @db.Timestamptz
+  deletedAt     DateTime? @db.Timestamptz
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId])
+  @@map("fiche")
 }

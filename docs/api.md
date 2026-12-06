@@ -566,6 +566,49 @@ Tableaux et articles portent `hasImage`, et `imageVersion`, qui change à chaque
 importée. Chaque article porte aussi `toBuy` (quantité sous le minimum), `expired` et
 `expiresSoon` (péremption dans les 15 jours, au fuseau du foyer).
 
+### Fiches à QR code (`fiches`)
+
+Une fiche est une petite page qui s'ouvre en scannant son QR code : la pharmacie, le
+Wi-Fi des invités, les consignes de la baby-sitter. Elle se compose ici, côté foyer
+(droit `MANAGE_TASKS`), et se lit sans compte, avec la clé que porte le QR code.
+
+| Méthode | Route | Droit | Description |
+|---|---|---|---|
+| `GET` | `/fiches` | `MANAGE_TASKS` | `{ id, nom, icone, couleur, publiee, modifiee, publieeLe, pages, blocs, scans, dernierScan }` |
+| `POST` | `/fiches` | `MANAGE_TASKS` | `{ nom, icone?, couleur?, modele?: 'vide' \| 'pharmacie' }` — la pharmacie part avec un scanner, des symptômes et les numéros d'urgence, sur le tableau du stock qui ressemble à une pharmacie |
+| `GET`/`PATCH`/`DELETE` | `/fiches/:id` | `MANAGE_TASKS` | La fiche avec `brouillon` et `publie` ; `PATCH { nom?, icone?, couleur?, brouillon?, position? }` |
+| `POST` | `/fiches/:id/publier` | `MANAGE_TASKS` | Le brouillon devient ce que voient les visiteurs |
+| `GET` | `/fiches/:id/qr` | `MANAGE_TASKS` | `{ lien, svg, local, base }` : le lien du QR code, et s'il ne marche que sur le réseau de la maison |
+| `POST` | `/fiches/:id/qr` | `MANAGE_TASKS` | Nouveau QR code : les anciens cessent de marcher |
+| `POST` | `/fiches/:id/images` | `MANAGE_TASKS` | Une photo (champ `file`) : `{ image }`, le nom à mettre dans un bloc `image` |
+| `GET` | `/fiches/:id/images/:nom` | `MANAGE_TASKS` | |
+| `POST` | `/fiches/apercu` | `MANAGE_TASKS` | `{ contenu }` → `{ articles, wifi, medicale }` : ce qu'il faut pour dessiner l'aperçu |
+| `GET` | `/fiches/scan?tableau=&code=` | `MANAGE_TASKS` | Le scanner de l'aperçu : `{ article }` |
+| `GET` | `/public/fiches/:slug` | aucun, clé en en-tête `X-Cle-Fiche` | La fiche publiée : `{ foyer, nom, icone, couleur, contenu, images, articles, wifi, medicale }` |
+| `GET` | `/public/fiches/:slug/scan?bloc=&code=` | idem | L'article du tableau de ce bloc `scanner` qui porte ce code, ou `null` |
+
+**Contenu** : `{ pages: [{ id, titre, blocs }] }`, la première page étant l'accueil
+(1 à 20 pages, 40 blocs par page). Les blocs : `texte { titre, texte }`, `attention {
+niveau: orange|rouge, texte }`, `numeros { titre, numeros: [{ nom, numero }] }`,
+`image { image, legende }`, `bouton { texte, sousTexte, page }`, `lien { texte, url }`
+(http ou https seulement), `scanner { tableau }`, `symptomes { tableau, symptomes: [{
+id, nom, aSavoir, articles: [{ article, note }] }] }`, `wifi { reseau, motDePasse,
+securite: WPA|WEP|nopass }`. Chacun a un `id` court (`[a-z0-9]{1,24}`) unique dans la
+fiche. Un contenu invalide répond `400 VALIDATION_FAILED`.
+
+**Accès** : le QR code mène à `/f/<slug>#<clé>`. La clé (128 bits) est dans le
+fragment, que le navigateur n'envoie jamais : la page la transmet elle-même en
+en-tête. Elle n'est pas stockée : elle se recalcule à partir de `MH_ENCRYPTION_KEY`,
+de la fiche et de sa génération, que « Nouveau QR code » augmente. Fiche inconnue,
+effacée, pas publiée, clé absente ou fausse, plugin coupé : toujours `404`, sans dire
+laquelle. Le visiteur ne voit du stock que les articles cités par la fiche et ceux du
+tableau d'un scanner qu'il a scannés.
+
+**Adresse du QR code** : `MH_PUBLIC_URL` si c'est une adresse HTTPS sous un vrai nom
+de domaine ; sinon le réseau de la maison, en HTTP sur `MH_FICHES_PORT` (3480), pour
+qu'un visiteur n'ait aucun certificat à accepter. Ce port ne sert que `/f/<slug>`,
+`/assets/…` et `/api/v1/public/fiches/…` : ni connexion, ni API, ni interface du foyer.
+
 ## Activité et contributions
 
 | Méthode | Route | Droit | Description |

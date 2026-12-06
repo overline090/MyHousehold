@@ -203,6 +203,8 @@ jobs:
             echo "Image : \`$IMAGE:$v\` (amd64, arm64). Une installation existante se met à jour seule, la nuit,"
             echo "si les mises à jour automatiques sont actives (Administration › Serveur)."
             echo
+            echo "Pare-feu : ouvrir sur le réseau local les ports 3443/tcp, 3480/tcp (pages des fiches) et 5353/udp."
+            echo
             echo "Sommes SHA-256 :"
             echo
             echo '```'

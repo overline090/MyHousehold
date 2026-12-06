@@ -15,6 +15,8 @@
     apropos: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
     stock: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    fiches:
+      '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14h1"/>',
     maj: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     profil: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     appareils: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',

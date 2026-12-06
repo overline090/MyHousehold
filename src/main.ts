@@ -29,6 +29,8 @@ async function bootstrap(): Promise<void> {
       // L'app interroge la version attendue avant toute connexion, et
       // avant de savoir quelle API ce serveur parle.
       'app-release',
+      // La page d'une fiche, ouverte par son QR code.
+      'f/:slug',
     ],
   });
 
@@ -68,9 +70,11 @@ async function bootstrap(): Promise<void> {
 
   // La même application, en HTTPS, pour le réseau local : c'est là que
   // le téléphone se connecte, en vérifiant l'empreinte du certificat.
-  app
-    .get(NetworkService)
-    .listenHttps(app.getHttpAdapter().getInstance() as RequestListener);
+  const reseau = app.get(NetworkService);
+  const gestionnaire = app.getHttpAdapter().getInstance() as RequestListener;
+  reseau.listenHttps(gestionnaire);
+  // Et les pages des fiches, en HTTP, pour les visiteurs du réseau de la maison.
+  reseau.listenFiches(gestionnaire);
 }
 
 void bootstrap();

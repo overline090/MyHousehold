@@ -27,6 +27,8 @@
   const PRINCIPALES = $derived<Entree[]>([
     ...BASE,
     ...(pluginActif('stock') ? [{ chemin: '/stock', libelle: 'Stock', icone: 'stock' as const }] : []),
+    // Composer les fiches revient à qui gère les tâches, comme les tableaux du stock.
+    ...(pluginActif('fiches') && aLeDroit('MANAGE_TASKS') ? [{ chemin: '/fiches', libelle: 'Fiches', icone: 'fiches' as const }] : []),
   ]);
   const BAS: Entree[] = [
     { chemin: '/preferences', libelle: 'Préférences', icone: 'preferences' },

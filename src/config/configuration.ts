@@ -15,6 +15,10 @@ const schema = z.object({
   // L'écoute HTTPS du réseau local, celle que le téléphone joint, avec
   // le certificat auto-signé du serveur.
   MH_HTTPS_PORT: z.coerce.number().int().positive().default(3443),
+  // Les pages des fiches (plugin Fiches), en HTTP simple sur le réseau
+  // de la maison : un visiteur qui scanne un QR code n'a pas à accepter
+  // le certificat du serveur. Ce port ne sert que ces pages. 0 : coupé.
+  MH_FICHES_PORT: z.coerce.number().int().min(0).max(65535).default(3480),
   // Annonce du serveur sur le Wi-Fi (mDNS), pour que l'app le trouve
   // seule.
   MH_MDNS: z

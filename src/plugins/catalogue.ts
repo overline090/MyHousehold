@@ -19,4 +19,11 @@ export const CATALOGUE: Plugin[] = [
       'Des tableaux d’articles (garde-manger, salle de bain…) : quantité et minimum, péremption, lien pour racheter.',
     apporte: ['Page', 'Tuile'],
   },
+  {
+    id: 'fiches',
+    nom: 'Fiches à QR code',
+    description:
+      'De petites pages qui s’ouvrent en scannant un QR code : la pharmacie (scanner une boîte, chercher par symptôme), le Wi-Fi des invités, les consignes pour la baby-sitter.',
+    apporte: ['Page'],
+  },
 ];

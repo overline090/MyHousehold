@@ -151,6 +151,20 @@ Un détail de routage mérite d'être connu : `/setup` est la **page**, `/setup/
 sont les **routes de l'API**. Le routeur répondrait 404 sur la page sans un point
 d'entrée explicite, puisque le préfixe lui appartient déjà.
 
+### La page d'une fiche
+
+`/f/<slug>` est une seconde entrée (`web/fiche.html`, `src/fiche/`), à part de
+l'interface du foyer : un visiteur n'a pas de compte, et la page ne charge que ce
+qu'il lui faut (une vingtaine de Ko ; le lecteur de codes-barres, ZXing, n'arrive
+que quand on scanne). Elle est servie avec sa propre politique de sécurité, sans
+passage forcé en HTTPS, parce qu'elle vit aussi en HTTP sur le port des fiches.
+L'aperçu de l'éditeur dessine la même fiche avec le même composant
+(`lib/fiches/RenduFiche.svelte`).
+
+Le scanner passe par une **photo** (`<input type=file capture>`) : en HTTP, le
+navigateur ne donne pas la caméra en direct. Le code est lu par le lecteur du
+navigateur s'il en a un, sinon par ZXing.
+
 ## Ce qui reste à trancher
 
 1. **Un écran de cuisine en affichage permanent** mérite-t-il un mode dédié (gros

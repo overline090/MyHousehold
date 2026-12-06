@@ -72,13 +72,17 @@ Deux écoutes :
   connecte. Le certificat est créé au premier démarrage dans le dossier de données, et
   l'app retient son **empreinte** : le perdre oblige chaque téléphone à revérifier le
   serveur. Il fait partie de la sauvegarde.
+- **HTTP, port 3480, sur le réseau de la maison** (plugin Fiches) : les pages
+  qu'ouvrent les QR codes des fiches, pour qu'un visiteur n'ait aucun certificat à
+  accepter. Ce port ne sert que ces pages et leur lecture : ni connexion, ni API, ni
+  interface du foyer. `MH_FICHES_PORT=0` le coupe.
 
 Le serveur tourne sur le **réseau de l'hôte** (`network_mode: host`) : c'est ce qui lui
 permet de s'annoncer sur le Wi-Fi (mDNS, `_myhousehold._tcp`) et de connaître
 l'adresse de la machine pour la mettre dans son QR code. PostgreSQL et Redis sont donc
 publiés sur `127.0.0.1` (ports 5432 et 6379) : ils doivent être libres sur la machine.
-Un pare-feu doit laisser passer le port **3443/tcp** et **5353/udp** (mDNS) depuis le
-réseau local.
+Un pare-feu doit laisser passer les ports **3443/tcp**, **3480/tcp** (fiches) et
+**5353/udp** (mDNS) depuis le réseau local.
 
 ## Variables d'environnement
 
@@ -88,12 +92,13 @@ réseau local.
 | `DATABASE_URL` | ✅ | Connexion PostgreSQL. Avec docker-compose, composée automatiquement |
 | `REDIS_URL` | ✅ | File de jobs |
 | `MH_JWT_SECRET` | ✅ | Signature des tokens. 32 octets aléatoires |
-| `MH_ENCRYPTION_KEY` | ✅ | Chiffrement des identifiants d'agenda. 32 octets |
+| `MH_ENCRYPTION_KEY` | ✅ | Chiffrement des identifiants d'agenda, clés des QR codes des fiches. 32 octets : la changer rend inutiles les QR codes imprimés |
 | `MH_PUBLIC_URL` | ✅ | URL publique, utilisée pour le callback OAuth |
 | `MH_ALLOW_REGISTRATION` | | `false` après la création des comptes du foyer |
 | `MH_DEFAULT_TIMEZONE` | | `Europe/Paris` par défaut |
 | `MH_HTTP_HOST` | | Adresse d'écoute HTTP. `127.0.0.1` avec docker-compose |
 | `MH_HTTPS_PORT` | | Port HTTPS du réseau local, `3443` par défaut |
+| `MH_FICHES_PORT` | | Port HTTP des pages des fiches sur le réseau local, `3480` par défaut ; `0` le coupe |
 | `MH_MDNS` | | `false` coupe l'annonce sur le Wi-Fi |
 | `MH_UPDATE_CHECK` | | `false` coupe la vérification des mises à jour, donc tout appel sortant |
 | `MH_RELEASES_URL` / `MH_APP_RELEASES_URL` | | Où lire les versions publiées. À changer pour un miroir interne |
