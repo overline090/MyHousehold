@@ -1,14 +1,15 @@
 # L'image du serveur se construit-elle ? À chaque changement de ce qui la
 # compose, sans rien publier : une publication ne doit pas découvrir un
-# Dockerfile cassé.
+# Dockerfile cassé. Chaque architecture sur une machine du même type,
+# comme à la publication, dont ce flux prépare aussi le cache.
 name: Image
 
 on:
   push:
     branches: [main]
-    paths: ['Dockerfile', '.dockerignore', 'deploy/**', 'package.json', 'package-lock.json', 'prisma/**', 'web/package*.json']
+    paths: ['Dockerfile', '.dockerignore', 'deploy/**', 'package.json', 'package-lock.json', 'prisma/**', 'web/package*.json', '.github/workflows/image.yml']
   pull_request:
-    paths: ['Dockerfile', '.dockerignore', 'deploy/**', 'package.json', 'package-lock.json', 'prisma/**', 'web/package*.json']
+    paths: ['Dockerfile', '.dockerignore', 'deploy/**', 'package.json', 'package-lock.json', 'prisma/**', 'web/package*.json', '.github/workflows/image.yml']
   workflow_dispatch:
 
 permissions:
@@ -16,22 +17,51 @@ permissions:
 
 jobs:
   construire:
-    name: Construire l'image (amd64)
-    runs-on: ubuntu-latest
+    name: Construire l'image (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            machine: ubuntu-24.04
+          - arch: arm64
+            machine: ubuntu-24.04-arm
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+
       - name: Image du serveur
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64
+          platforms: linux/${{ matrix.arch }}
           push: false
           load: true
           tags: myhousehold:essai
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=serveur-${{ matrix.arch }}
+          cache-to: type=gha,scope=serveur-${{ matrix.arch }},mode=max
+
+      # Ce que la publication met dans l'archive de l'installation classique.
+      - name: Contenu de l'archive
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          target: app
+          outputs: type=local,dest=archive
+          cache-from: type=gha,scope=serveur-${{ matrix.arch }}
+
+      - name: Image de l'outil de mise à jour
+        uses: docker/build-push-action@v6
+        with:
+          context: deploy/maj
+          platforms: linux/${{ matrix.arch }}
+          push: false
+          cache-from: type=gha,scope=maj-${{ matrix.arch }}
+          cache-to: type=gha,scope=maj-${{ matrix.arch }},mode=max
+
       - name: Ce que la mise à jour attend de l'image
         run: |
           docker run --rm --entrypoint sh myhousehold:essai -c '
@@ -44,6 +74,20 @@ jobs:
             for c in bash setpriv gzip myhousehold-entrypoint; do command -v "$c"; done
             test -d /usr/share/zoneinfo/Europe
           '
+
       - name: Le serveur tourne sans droits
         run: |
           docker run --rm myhousehold:essai sh -c 'test "$(id -u)" = 1000 && echo "serveur en utilisateur node"'
+
+      # Les dépendances s'installent avec une version neutre : le serveur
+      # doit tout de même annoncer la sienne.
+      - name: La version annoncée est la bonne
+        run: |
+          attendue="$(jq -r .version package.json)"
+          image="$(docker run --rm --entrypoint node myhousehold:essai -p "require('/app/package.json').version")"
+          archive="$(jq -r .version archive/app/package.json)"
+          echo "package.json : $attendue, image : $image, archive : $archive"
+          test "$image" = "$attendue" && test "$archive" = "$attendue"
+          test -f archive/app/dist/main.js
+          test -f archive/app/web-dist/index.html
+          test -d archive/app/node_modules/argon2

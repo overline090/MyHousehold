@@ -8,6 +8,11 @@
 #   - pour l'installation classique, une archive par architecture et sa
 #     somme SHA-256, que l'outil de mise à jour vérifie avant d'installer ;
 #   - le docker-compose.yml, l'installeur et les unités systemd.
+#
+# Chaque architecture se construit sur une machine du même type, en même
+# temps que les vérifications : rien n'est émulé. Les images sont
+# d'abord envoyées sans étiquette ; elles ne reçoivent leurs étiquettes
+# (version, mineure, latest) qu'une fois tout réussi.
 name: Publication
 
 on:
@@ -16,26 +21,27 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 env:
   IMAGE: ghcr.io/overline090/myhousehold
   IMAGE_MAJ: ghcr.io/overline090/myhousehold-maj
 
 jobs:
-  publier:
-    name: Images, archives et publication
+  verifier:
+    name: Vérifications
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      mineure: ${{ steps.version.outputs.mineure }}
     steps:
       - uses: actions/checkout@v4
 
       - name: La version
         id: version
         run: |
-          version="$(node -p "require('./package.json').version")"
+          version="$(jq -r .version package.json)"
           if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "L'étiquette $GITHUB_REF_NAME ne correspond pas à package.json ($version)."
             exit 1
@@ -48,7 +54,7 @@ jobs:
           node-version: '22'
           cache: npm
 
-      - name: Vérifications
+      - name: Lint, tests, scripts
         run: |
           npm ci
           npx prisma generate
@@ -57,7 +63,24 @@ jobs:
           bash -n deploy/installer.sh
           bash -n deploy/maj/myhousehold-maj
 
-      - uses: docker/setup-qemu-action@v3
+  construire:
+    name: Image et archive (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            machine: ubuntu-24.04
+            archive: x64
+          - arch: arm64
+            machine: ubuntu-24.04-arm
+            archive: arm64
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
 
       - uses: docker/login-action@v3
@@ -67,43 +90,103 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Image du serveur
+        id: serveur
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
-            ${{ env.IMAGE }}:${{ steps.version.outputs.mineure }}
-            ${{ env.IMAGE }}:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=serveur-${{ matrix.arch }}
+          cache-to: type=gha,scope=serveur-${{ matrix.arch }},mode=max
 
       - name: Image de l'outil de mise à jour
+        id: maj
         uses: docker/build-push-action@v6
         with:
           context: deploy/maj
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            ${{ env.IMAGE_MAJ }}:${{ steps.version.outputs.version }}
-            ${{ env.IMAGE_MAJ }}:latest
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.IMAGE_MAJ }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=maj-${{ matrix.arch }}
+          cache-to: type=gha,scope=maj-${{ matrix.arch }},mode=max
 
       # L'installation classique reçoit exactement ce que contient l'image :
-      # modules natifs compris, construits pour chaque architecture.
-      - name: Archives de l'installation classique
+      # modules natifs compris. Tout vient du cache de l'étape précédente.
+      - name: Contenu de l'archive
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          target: app
+          outputs: type=local,dest=archive
+          cache-from: type=gha,scope=serveur-${{ matrix.arch }}
+
+      - name: Archive et empreintes
         run: |
-          v="${{ steps.version.outputs.version }}"
+          v="$(jq -r .version package.json)"
+          nom="myhousehold-server-$v-linux-${{ matrix.archive }}.tar.gz"
+          test "$(jq -r .version archive/app/package.json)" = "$v"
+          mkdir -p paquet sortie empreintes/serveur empreintes/maj
+          mv archive/app "paquet/myhousehold-server-$v"
+          tar -czf "sortie/$nom" --owner=0 --group=0 --numeric-owner -C paquet "myhousehold-server-$v"
+          (cd sortie && sha256sum "$nom" > "$nom.sha256")
+          s="${{ steps.serveur.outputs.digest }}"; m="${{ steps.maj.outputs.digest }}"
+          touch "empreintes/serveur/${s#sha256:}" "empreintes/maj/${m#sha256:}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: construit-${{ matrix.arch }}
+          path: |
+            sortie
+            empreintes
+          retention-days: 1
+
+  publier:
+    name: Étiquettes et publication
+    needs: [verifier, construire]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ needs.verifier.outputs.version }}
+      MINEURE: ${{ needs.verifier.outputs.mineure }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: construit-*
+          path: construit
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Les deux architectures sous les mêmes étiquettes.
+      - name: Étiquettes des images
+        run: |
+          set -e
+          sources() { for f in "construit/empreintes/$1"/*; do printf '%s@sha256:%s ' "$2" "$(basename "$f")"; done; }
+          test "$(ls construit/empreintes/serveur | wc -l)" = 2
+          test "$(ls construit/empreintes/maj | wc -l)" = 2
+          docker buildx imagetools create \
+            -t "$IMAGE:$VERSION" -t "$IMAGE:$MINEURE" -t "$IMAGE:latest" \
+            $(sources serveur "$IMAGE")
+          docker buildx imagetools create \
+            -t "$IMAGE_MAJ:$VERSION" -t "$IMAGE_MAJ:latest" \
+            $(sources maj "$IMAGE_MAJ")
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
+
+      - name: Fichiers et notes
+        run: |
+          v="$VERSION"
           mkdir -p sortie
-          for arch in amd64 arm64; do
-            nom=x64; [ "$arch" = arm64 ] && nom=arm64
-            id="$(docker create --platform "linux/$arch" "$IMAGE:$v")"
-            mkdir -p "tmp-$arch"
-            docker cp "$id:/app" "tmp-$arch/myhousehold-server-$v"
-            docker rm "$id" >/dev/null
-            tar -czf "sortie/myhousehold-server-$v-linux-$nom.tar.gz" -C "tmp-$arch" "myhousehold-server-$v"
-            (cd sortie && sha256sum "myhousehold-server-$v-linux-$nom.tar.gz" > "myhousehold-server-$v-linux-$nom.tar.gz.sha256")
-          done
+          cp construit/sortie/* sortie/
           cp deploy/docker-compose.yml deploy/installer.sh deploy/maj/myhousehold-maj deploy/systemd/* sortie/
           # GitHub renomme les fichiers commençant par un point.
           cp .env.example sortie/env.example
@@ -126,11 +209,12 @@ jobs:
             cat sortie/*.sha256
             echo '```'
           } > notes.md
+          ls -l sortie
 
       - name: Publier
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.version.outputs.version }}
-          name: v${{ steps.version.outputs.version }}
+          tag_name: v${{ env.VERSION }}
+          name: v${{ env.VERSION }}
           body_path: notes.md
           files: sortie/*
