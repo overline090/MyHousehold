@@ -651,8 +651,9 @@ publications. `MH_UPDATE_CHECK=false` coupe entièrement ces appels sortants.
 
 | Méthode | Route | Qui |
 |---|---|---|
-| `GET` | `/app-release` | Public : l'app l'interroge avant toute connexion |
+| `GET` | `/app-release` | Public : l'app l'interroge avant toute connexion ; `?check=true` vérifie d'abord |
 | `GET` | `/api/v1/admin/updates` | `MANAGE_SERVER` |
+| `POST` | `/api/v1/admin/updates/check` | `MANAGE_SERVER` : vérifier maintenant, rend le même corps que `GET /admin/updates` |
 | `POST` | `/api/v1/admin/jobs/releases.check/run` | `MANAGE_SERVER` : vérifier tout de suite |
 | `PATCH` | `/api/v1/admin/updates/policy` | `MANAGE_SERVER` : `{ automatique?, heure? (0–23), majeures? }` |
 | `POST` | `/api/v1/admin/updates/now` | `MANAGE_SERVER` : mettre à jour dans les cinq minutes (400 quand le serveur ne peut pas se mettre à jour : pas d'outil de mise à jour actif) |
@@ -686,6 +687,13 @@ qui va chercher la dernière existante : un serveur en v0.4 n'a aucune raison de
 pousser les téléphones du foyer vers une app qui parlera une API qu'il ne connaît
 pas. `sha256` est lu dans les notes de la version publiée et vérifié par l'app avant
 toute installation.
+
+**Vérifier à la main.** Le bouton « Vérifier maintenant » d'Administration › Serveur
+appelle `POST /admin/updates/check`. Quand on vérifie depuis un téléphone (« Vérifier maintenant »,
+écran Mise à jour de l'app), elle demande `GET /app-release?check=true` : le serveur
+vérifie alors lui aussi avant de répondre. Cette route étant publique, il ne le fait
+qu'au plus une fois par minute ; sinon il rend sa dernière réponse. Deux demandes
+simultanées partagent la même vérification.
 
 Une vérification impossible — pas d'accès sortant, serveur injoignable, réponse
 illisible — est une information, pas une panne : elle est consignée dans

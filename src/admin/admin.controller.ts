@@ -145,6 +145,19 @@ export class AdminController {
     return this.updates();
   }
 
+  /**
+   * « Vérifier maintenant » : le serveur relit tout de suite les
+   * publications (la sienne et celle de l'app), sans attendre le passage
+   * quotidien.
+   */
+  @Post('updates/check')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Vérifier les mises à jour maintenant' })
+  async checkUpdates() {
+    await this.releases.checkNow();
+    return this.updates();
+  }
+
   /** « Mettre à jour maintenant » : l'outil s'en charge à son prochain passage, dans les cinq minutes. */
   @Post('updates/now')
   @HttpCode(HttpStatus.ACCEPTED)

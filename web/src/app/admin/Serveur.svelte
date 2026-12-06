@@ -21,6 +21,8 @@
     latestVersion: string | null;
     updateAvailable: boolean;
     checkedAt?: string | null;
+    lastError?: string | null;
+    enabled?: boolean;
     notesUrl: string | null;
     app: { version: string | null; publishedAt: string | null; downloadUrl?: string | null };
     auto: {
@@ -40,6 +42,7 @@
   let serveur = $state<Serveur | null>(null);
   let erreur = $state<string | null>(null);
   let envoi = $state(false);
+  let verification = $state(false);
   let message = $state<{ texte: string; erreur: boolean } | null>(null);
 
   const auto = $derived(maj?.auto);
@@ -87,6 +90,21 @@
     }
   }
 
+  /** « Vérifier maintenant » : le serveur relit les publications sans attendre son passage quotidien. */
+  async function verifier() {
+    verification = true;
+    message = null;
+    try {
+      maj = await api<MisesAJour>('/admin/updates/check', { method: 'POST' });
+      if (maj.lastError) message = { texte: `Vérification impossible : ${maj.lastError}`, erreur: true };
+      else if (!maj.updateAvailable) message = { texte: 'Le serveur est à jour.', erreur: false };
+    } catch (e) {
+      message = { texte: e instanceof ApiError ? e.message : 'Le serveur ne répond pas.', erreur: true };
+    } finally {
+      verification = false;
+    }
+  }
+
   function ilYA(iso: string | null | undefined): string {
     if (!iso) return '';
     const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -122,6 +140,17 @@
     </div>
     <div class="ligne-info"><span>Version installée</span><span class="muet">{maj?.currentVersion ?? '…'}</span></div>
     {#if maj?.latestVersion}<div class="ligne-info"><span>Dernière version</span><span class="muet">{maj.latestVersion}</span></div>{/if}
+    {#if maj && maj.enabled !== false}
+      <div class="ligne-info verif">
+        <span>Dernière vérification</span>
+        <span class="muet">{maj.checkedAt ? ilYA(maj.checkedAt) : 'jamais'}</span>
+        <button class="petit-bouton" disabled={verification || envoi} onclick={verifier}>
+          {verification ? 'Vérification…' : 'Vérifier maintenant'}
+        </button>
+      </div>
+    {:else if maj}
+      <p class="muet">La vérification des versions est coupée dans la configuration du serveur (MH_UPDATE_CHECK).</p>
+    {/if}
     {#if auto?.outil.actif}
       <div class="auto">
         <label class="bascule">
@@ -160,7 +189,7 @@
       {/if}
     {:else if maj?.updateAvailable}
       <button class="primaire bouton-maj" disabled={envoi} onclick={maintenant}>Mettre à jour vers {maj.latestVersion}</button>
-    {:else if maj}
+    {:else if maj && !message}
       <p class="muet">Le serveur est à jour.</p>
     {/if}
     {#if maj?.updateAvailable && maj.notesUrl}<a class="bouton-lien" href={maj.notesUrl} target="_blank" rel="noopener noreferrer">Voir les nouveautés</a>{/if}
@@ -210,6 +239,21 @@
 </div>
 
 <style>
+  .verif {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+
+  .verif > span:nth-child(2) {
+    margin-left: auto;
+  }
+
+  .petit-bouton {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
   .cartes {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -255,8 +299,8 @@
     font-weight: 600;
     color: var(--accent-sombre);
     background: var(--accent-doux);
-    border-radius: 999px;
-    padding: 3px 10px;
+    border-radius: 4px;
+    padding: 2px 8px;
   }
 
   .ligne-info {

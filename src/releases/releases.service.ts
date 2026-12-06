@@ -19,6 +19,13 @@ interface PublishedRelease {
 
 const FETCH_TIMEOUT_MS = 10_000;
 
+/**
+ * Le plus court écart entre deux vérifications demandées par un téléphone.
+ * `/app-release` est public : sans plancher, n'importe qui sur le réseau
+ * ferait interroger GitHub en boucle, qui limite à 60 appels par heure.
+ */
+export const INTERVALLE_MINIMAL_TELEPHONE_MS = 60_000;
+
 @Injectable()
 export class ReleasesService {
   private readonly logger = new Logger(ReleasesService.name);
@@ -30,6 +37,9 @@ export class ReleasesService {
   ) {}
 
   private readonly version = versionCourante();
+
+  /** La vérification en cours : deux demandes simultanées n'en font qu'une. */
+  private enCours: Promise<{ checked: boolean; updateAvailable: boolean }> | null = null;
 
   get currentVersion(): string {
     return this.version;
@@ -101,7 +111,33 @@ export class ReleasesService {
     };
   }
 
-  /** Job quotidien, et déclenchement manuel depuis la zone d'admin. */
+  /**
+   * Une vérification demandée à la main : « Vérifier maintenant » dans
+   * Administration › Serveur, ou « Vérifier » dans l'app du téléphone.
+   * Jamais deux à la fois ; avec `intervalleMinimalMs`, rien si la
+   * dernière date de moins que cela.
+   */
+  async checkNow(intervalleMinimalMs = 0): Promise<{ checked: boolean; updateAvailable: boolean }> {
+    if (this.enCours) {
+      return this.enCours;
+    }
+    if (intervalleMinimalMs > 0) {
+      const { checkedAt } = await this.raw();
+      if (checkedAt && this.clock.now().getTime() - checkedAt.getTime() < intervalleMinimalMs) {
+        return { checked: false, updateAvailable: (await this.status()).updateAvailable };
+      }
+    }
+    // Revérifié après l'attente : une autre demande a pu partir entre-temps.
+    if (this.enCours) {
+      return this.enCours;
+    }
+    this.enCours = this.check().finally(() => {
+      this.enCours = null;
+    });
+    return this.enCours;
+  }
+
+  /** Job quotidien ; les demandes à la main passent par `checkNow`. */
   async check(): Promise<{ checked: boolean; updateAvailable: boolean }> {
     if (!this.enabled) {
       this.logger.log('Vérification des mises à jour désactivée par configuration.');

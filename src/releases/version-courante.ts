@@ -7,7 +7,10 @@ import { join } from 'node:path';
  * ne passent par lui.
  */
 export function versionCourante(): string {
-  for (const dossier of [process.cwd(), join(__dirname, '..', '..')]) {
+  // `__dirname` n'existe qu'en CommonJS (le serveur construit) : les tests
+  // tournent en modules ES, où le dossier courant suffit.
+  const ici = typeof __dirname === 'undefined' ? [] : [join(__dirname, '..', '..')];
+  for (const dossier of [process.cwd(), ...ici]) {
     try {
       const v = (JSON.parse(readFileSync(join(dossier, 'package.json'), 'utf8')) as { version?: string }).version;
       if (v) return v;
