@@ -1,0 +1,103 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>8-admin-google</title>
+<style>:root {
+  --fond: #ffffff;
+  --surface: #ffffff;
+  --douce: #f6faf9;
+  --encre: #0d1211;
+  --encre-douce: #33403c;
+  --gris: #6b7773;
+  --trait: #e3e7e6;
+  --trait-net: #d3d9d7;
+  --accent: #0f766e;
+  --accent-doux: #e3f3f0;
+  --accent-encre: #ffffff;
+  --alerte: #b45309;
+  --alerte-fond: #fdf0e1;
+  --alerte-encre: #6b3c09;
+  --rouge: #dc2626;
+  --rouge-doux: #fdecec;
+  --rouge-trait: #f5c2c2;
+  --ligne-rouge: #fdf1f1;
+  --ligne-ambre: #fdf6ea;
+  --rail: #0f3d39;
+  --rail-actif: #1f5d56;
+  --rail-encre: #9fc9c3;
+  --voile: rgba(13,18,17,.4);
+  --camera: #1b1f1e;
+}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+* { box-sizing:border-box; }
+body { margin:0; overflow:hidden; font-family:Inter,system-ui,sans-serif; color:var(--encre); background:var(--fond); line-height:1.4; font-size:15px; position:relative; }
+.vig { flex:none; display:inline-flex; align-items:center; justify-content:center; color:#fff; }
+.muet { color:var(--gris); font-size:13px; }
+.titre { font-weight:600; }
+.sous { font-size:13px; color:var(--gris); }
+.etq { display:inline-block; padding:2px 7px; border-radius:4px; font-size:12px; font-weight:600; white-space:nowrap; }
+.etq.rouge { background:var(--rouge-doux); color:var(--rouge); }
+.etq.ambre { background:var(--alerte-fond); color:var(--alerte); }
+.etq.vert { background:var(--accent-doux); color:var(--accent); }
+.etq.neutre { background:var(--douce); color:var(--encre-douce); border:1px solid var(--trait); }
+.bouton { height:40px; padding:0 14px; border:1px solid var(--trait-net); border-radius:6px; background:var(--surface); color:var(--encre);
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; font-weight:500; white-space:nowrap; font-size:14px; }
+.bouton.plein { background:var(--accent); border-color:var(--accent); color:var(--accent-encre); font-weight:600; }
+.bouton.danger { border-color:var(--rouge-trait); color:var(--rouge); }
+.carre { width:40px; height:40px; border:1px solid var(--trait-net); border-radius:6px; display:inline-flex; align-items:center; justify-content:center; color:var(--encre-douce); background:var(--surface); flex:none; }
+.carre.plein { background:var(--accent); border-color:var(--accent); color:var(--accent-encre); }
+.section { font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--gris); margin:16px 0 8px; display:flex; justify-content:space-between; align-items:center; }
+.attention { display:flex; gap:10px; background:var(--alerte-fond); color:var(--alerte-encre); border-radius:6px; padding:10px 12px; font-size:14px; }
+.attention svg { flex:none; color:var(--alerte); margin-top:1px; }
+.voile { position:absolute; inset:0; background:var(--voile); }
+.champ { border:1px solid var(--trait-net); border-radius:6px; padding:8px 10px; background:var(--surface); font-size:14px; min-height:38px; display:flex; align-items:center; }
+.champ.zone { align-items:flex-start; min-height:58px; }
+.lib { font-size:13px; color:var(--encre-douce); margin:10px 0 5px; font-weight:500; }
+
+body { width:1280px; height:800px; display:flex; }
+.rail { width:232px; flex:none; background:var(--rail); color:var(--rail-encre); display:flex; flex-direction:column; padding:16px 12px; }
+.rail .m { display:flex; align-items:center; gap:10px; color:#fff; font-weight:600; padding:4px 6px 18px; }
+.rail .logo { width:34px; height:34px; border-radius:7px; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; }
+.rail a { display:flex; align-items:center; gap:12px; height:42px; padding:0 12px; border-radius:6px; color:#d6e7e4; font-size:15px; text-decoration:none; margin-bottom:2px; }
+.rail a.actif { background:var(--rail-actif); color:#fff; font-weight:600; box-shadow:inset 3px 0 0 var(--accent); }
+.rail .moi { display:flex; gap:10px; align-items:center; border-top:1px solid rgba(255,255,255,.12); padding:12px 6px 0; margin-top:8px; color:#fff; font-size:14px; }
+.rail .pastille { width:34px; height:34px; border-radius:50%; background:#0d9488; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; }
+main { flex:1; padding:24px 30px; overflow:hidden; display:flex; flex-direction:column; min-width:0; }
+.tete { display:flex; align-items:center; gap:12px; margin-bottom:6px; flex:none; }
+.tete h1 { margin:0; font-size:26px; flex:1; display:flex; align-items:center; gap:12px; }
+
+.carte { border:1px solid var(--trait); border-radius:8px; background:var(--surface); }
+.compte { padding:16px 18px; margin-bottom:14px; }
+.compte .h { display:flex; align-items:center; gap:12px; }
+.logo-f { width:40px; height:40px; border-radius:8px; border:1px solid var(--trait); display:flex; align-items:center; justify-content:center; flex:none; background:var(--surface); }
+.sens { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; }
+.sens > div { border:1px solid var(--trait); border-radius:6px; padding:10px 12px; background:var(--douce); font-size:14px; }
+.sens .t { display:flex; align-items:center; gap:8px; font-weight:600; margin-bottom:4px; }
+.point { width:9px; height:9px; border-radius:50%; background:#16a34a; display:inline-block; box-shadow:0 0 0 3px rgba(22,163,74,.15); flex:none; }
+.point.ambre { background:var(--alerte); box-shadow:0 0 0 3px rgba(180,83,9,.15); }
+.journal .e { display:flex; gap:10px; padding:9px 0; border-bottom:1px solid var(--trait); font-size:14px; }
+.journal .e:last-child { border-bottom:0; }
+.journal .i { flex:none; width:24px; height:24px; border-radius:6px; display:flex; align-items:center; justify-content:center; background:var(--douce); color:var(--encre-douce); }
+.journal .i.att { background:var(--alerte-fond); color:var(--alerte); }
+.dialogue { position:absolute; top:60px; left:50%; transform:translateX(-50%); width:620px; background:var(--surface); border-radius:10px; box-shadow:0 20px 60px rgba(0,0,0,.3); padding:22px 24px; }
+.dialogue h2 { margin:0 0 4px; font-size:21px; }
+.choix { display:flex; align-items:center; gap:14px; padding:12px 14px; border:1px solid var(--trait); border-radius:8px; margin-top:10px; }
+.choix.actif { border:2px solid var(--accent); padding:11px 13px; background:var(--accent-doux); }
+.radio { width:18px; height:18px; border-radius:50%; border:2px solid var(--trait-net); flex:none; display:flex; align-items:center; justify-content:center; }
+.choix.actif .radio, .radio.oui { border-color:var(--accent); }
+.choix.actif .radio::after, .radio.oui::after { content:''; width:8px; height:8px; border-radius:50%; background:var(--accent); }
+.case { width:18px; height:18px; border-radius:4px; border:2px solid var(--trait-net); flex:none; display:inline-flex; align-items:center; justify-content:center; }
+.case.oui { background:var(--accent); border-color:var(--accent); color:#fff; }
+.ligne { display:flex; align-items:center; gap:10px; padding:7px 0; font-size:14px; }
+.inter { width:40px; height:24px; border-radius:12px; background:var(--trait-net); position:relative; flex:none; }
+.inter::after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; }
+.inter.oui { background:var(--accent); } .inter.oui::after { left:19px; }
+.pastille-cal { width:12px; height:12px; border-radius:3px; flex:none; }
+.seg { display:inline-flex; border:1px solid var(--trait-net); border-radius:6px; overflow:hidden; font-size:14px; }
+.seg span { padding:7px 14px; border-right:1px solid var(--trait-net); } .seg span:last-child { border-right:0; }
+.seg span.actif { background:var(--accent-doux); color:var(--accent); font-weight:600; }
+.etapes { counter-reset:e; }
+.etape { display:flex; gap:12px; margin-bottom:12px; font-size:14px; }
+.etape .n { flex:none; width:24px; height:24px; border-radius:50%; background:var(--accent-doux); color:var(--accent); font-weight:700; font-size:13px; display:flex; align-items:center; justify-content:center; }
+.code { font-family:ui-monospace,Menlo,monospace; font-size:13px; background:var(--douce); border:1px solid var(--trait); border-radius:5px; padding:6px 8px; display:flex; align-items:center; gap:8px; }
+.bilan { border:1px solid var(--trait); border-radius:8px; padding:12px 14px; margin-top:12px; }
+.bilan .t { display:flex; align-items:center; gap:10px; font-weight:600; }
+.bilan ul { margin:6px 0 0; padding-left:20px; font-size:14px; color:var(--encre-douce); } .bilan li { margin:2px 0; }
+</style></head><body><aside class="rail"><div class="m"><span class="logo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M6 9.5V20h12V9.5"/></svg></span>Maison des Dupont</div><a class=""><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>Accueil</a><a class=""><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>Tâches</a><a class=""><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>Agenda</a><a class=""><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 7a3 3 0 0 1 0 6M18 20a6 6 0 0 0-3-5.2"/></svg>Foyer</a><a class=""><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/></svg>Stock</a><a class=""><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14h1"/></svg>Fiches</a><a class="actif"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>Administration</a><div style="flex:1"></div><a><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M10.3 3h3.4l.5 2.4 1.7 1 2.3-.8 1.7 3-1.8 1.6v2l1.8 1.6-1.7 3-2.3-.8-1.7 1-.5 2.4h-3.4l-.5-2.4-1.7-1-2.3.8-1.7-3 1.8-1.6v-2L3.9 9.6l1.7-3 2.3.8 1.7-1z"/></svg>Préférences</a><a><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>À propos</a><div class="moi"><span class="pastille">MD</span><div>Marie Dupont<div style="font-size:12px;color:var(--rail-encre)">Administrateur</div></div></div></aside><main style="overflow:hidden"><div class="tete"><h1>Administration</h1></div><div class="seg" style="margin:4px 0 14px"><span>Membres</span><span>Statuts</span><span>Réglages</span><span>Plugins</span><span class="actif">Agendas</span><span>Serveur</span></div><div style="display:flex;gap:22px"><div class="carte" style="flex:1.25;padding:16px 18px"><div style="display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#4285F4" d="M22 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.6a4.8 4.8 0 0 1-2.1 3.1v2.6h3.4c2-1.8 3.1-4.5 3.1-7.6z"/><path fill="#34A853" d="M12 22.5c2.8 0 5.2-.9 6.9-2.5l-3.4-2.6c-.9.6-2.1 1-3.5 1-2.7 0-5-1.8-5.8-4.3H2.7v2.7A10.5 10.5 0 0 0 12 22.5z"/><path fill="#FBBC05" d="M6.2 14.1a6.3 6.3 0 0 1 0-4V7.4H2.7a10.5 10.5 0 0 0 0 9.4z"/><path fill="#EA4335" d="M12 5.6c1.5 0 2.9.5 4 1.6l3-3A10.5 10.5 0 0 0 2.7 7.4l3.5 2.7C7 7.5 9.3 5.6 12 5.6z"/></svg><span style="flex:1">Google Agenda</span><span class="etq ambre">Pas encore configuré</span></div><div class="muet" style="margin:4px 0 12px">Google demande que chaque serveur ait ses propres identifiants. Compter un quart d’heure, une seule fois : ensuite, chacun lie son agenda depuis « Mes agendas ».</div><div class="etapes"><div class="etape"><span class="n">1</span><div style="flex:1">Sur <b>console.cloud.google.com</b>, créer un projet, puis activer « Google Calendar API ».</div></div><div class="etape"><span class="n">2</span><div style="flex:1">Écran de consentement : type <b>Externe</b>, puis le passer <b>« En production »</b>. En « Test », Google coupe les accès au bout de 7 jours.</div></div><div class="etape"><span class="n">3</span><div style="flex:1">Identifiants › Créer › ID client OAuth, type <b>Application de bureau</b> : ce serveur n’a pas d’adresse sur Internet.</div></div><div class="etape"><span class="n">4</span><div style="flex:1">Coller ici l’ID client et le code secret.</div></div></div><div style="display:flex;gap:12px"><div style="flex:1"><div class="lib">ID client</div><div class="champ">8125…apps.googleusercontent.com</div></div><div style="flex:1"><div class="lib">Code secret du client</div><div class="champ">••••••••••••••••</div></div></div><div style="display:flex;justify-content:flex-end;margin-top:14px"><span class="bouton plein">Enregistrer</span></div></div><div style="flex:1;display:flex;flex-direction:column;gap:14px"><div class="carte" style="padding:14px 16px"><div class="titre">Ce que Google affichera</div><div class="muet" style="margin-top:4px">« Google n’a pas validé cette application » : c’est attendu, l’application est la vôtre. On passe par « Paramètres avancés › Accéder à … ».</div></div><div class="carte" style="padding:14px 16px"><div class="titre">Ce que MyHousehold demande</div><ul style="margin:6px 0 0;padding-left:18px;font-size:14px;color:var(--encre-douce)"><li>Voir les agendas (pour « occupé »)</li><li>Créer un agenda à lui et le gérer : jamais les autres</li></ul></div><div class="carte" style="padding:14px 16px"><div class="titre">CalDAV</div><div class="muet" style="margin-top:4px">Rien à configurer : chacun saisit son serveur et un mot de passe d’application.</div></div><div class="carte" style="padding:14px 16px"><div class="titre">Si ce serveur a une adresse sur Internet</div><div class="muet" style="margin-top:4px">Type « Application Web », avec cette adresse de retour :</div><div class="code" style="margin-top:6px"><span style="flex:1">https://maison.dupont.fr/calendars/google/callback</span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></div></div></div></div></main></body></html>
