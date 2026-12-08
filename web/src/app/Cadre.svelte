@@ -7,6 +7,7 @@
   import { pluginActif } from '../lib/plugins.svelte';
   import { aLeDroit, api, seDeconnecter, session } from '../lib/session.svelte';
   import AjoutRapide from './AjoutRapide.svelte';
+  import Bandeau from './agendas/Bandeau.svelte';
   import Photo from './Photo.svelte';
 
   let { children }: { children: Snippet } = $props();
@@ -41,7 +42,7 @@
   );
   /** Le titre de la page en cours, au-dessus de ses boutons. */
   const titrePage = $derived(
-    [...PRINCIPALES, ...BAS, { chemin: '/administration', libelle: 'Administration' }, { chemin: '/profil', libelle: 'Mon profil' }, { chemin: '/appareils', libelle: 'Mes appareils' }].find((e) => estActive(e.chemin))
+    [...PRINCIPALES, ...BAS, { chemin: '/administration', libelle: 'Administration' }, { chemin: '/profil', libelle: 'Mon profil' }, { chemin: '/appareils', libelle: 'Mes appareils' }, { chemin: '/agendas', libelle: 'Mes agendas' }].find((e) => estActive(e.chemin))
       ?.libelle ?? '',
   );
 
@@ -86,7 +87,8 @@
   }
 
   function estActive(chemin: string): boolean {
-    return chemin === '/' ? route.chemin === '/' : route.chemin.startsWith(chemin);
+    // « /agenda » n'est pas actif sur « /agendas » : on compare des segments entiers.
+    return chemin === '/' ? route.chemin === '/' : route.chemin === chemin || route.chemin.startsWith(`${chemin}/`);
   }
 
   function basculerCompte() {
@@ -204,6 +206,7 @@
     {/if}
     <main class="page">
       {#if telephone && barre.colonne}<div class="colonne-haut">{@render barre.colonne()}</div>{/if}
+      <Bandeau />
       <!-- Le bouton d'ajout est dans la page, à côté de son titre. -->
       {#if titrePage || barre.titre}
         <div class="tete-page">
@@ -258,6 +261,7 @@
         </div>
       </div>
       <button role="menuitem" onclick={() => ouvrir('/profil')}><Icone nom="profil" taille={20} />Mon profil</button>
+      <button role="menuitem" onclick={() => ouvrir('/agendas')}><Icone nom="agenda" taille={20} />Mes agendas</button>
       <button role="menuitem" onclick={() => ouvrir('/appareils')}><Icone nom="appareils" taille={20} />Mes appareils</button>
       <button role="menuitem" onclick={() => ouvrir('/profil')}><Icone nom="cle" taille={20} />Changer mon mot de passe</button>
       <button

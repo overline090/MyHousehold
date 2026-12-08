@@ -4,12 +4,12 @@
 > foncé à gauche, déplié ou replié, le compte en bas ; disposition téléphone), l'**accueil en tuiles
 > personnalisables** la page **Tâches** (liste par groupe, fiche complète, validation, détails mis en forme)
 > l'**Agenda** (mois, semaine, jour, liste, fiche d'un rendez-vous), le **Foyer** (membres,
-> ce qui a été fait ce mois-ci, réglages en lecture), **Mon profil**, **Mes appareils**,
+> ce qui a été fait ce mois-ci, réglages en lecture), **Mon profil**, **Mes appareils**, **Mes agendas**,
 > **Préférences** (apparence appliquée, page à l'ouverture), **mot de passe oublié** et, dans
 > l'Administration, les **Membres** (inviter, gérer, code de mot de passe oublié), les **Statuts
-> et droits**, les **Réglages du foyer** (avec la copie automatique), le **Serveur** et
+> et droits**, les **Réglages du foyer** (avec la copie automatique), les **Agendas**, le **Serveur** et
 > l'**Activité** sont écrits, et joués dans un vrai navigateur contre un vrai
-> serveur (`scripts/wizard-e2e.js`, `scripts/web-e2e.js`). Les autres pages ont leur
+> serveur (`scripts/wizard-e2e.js`, `scripts/web-e2e.js`, `scripts/agendas-web-e2e.mts`). Les autres pages ont leur
 > maquette validée et le disent en attendant.
 
 Le serveur expose une interface web, en plus de son API. Elle n'est pas une
@@ -72,6 +72,22 @@ navigateur. Les groupes de tâches et le stock prennent une icône : aucune, une
 liste, ou « Perso », un emoji ou une à deux lettres posé sur la couleur ; le stock
 accepte aussi une image importée. Un groupe se modifie depuis Administration ›
 Réglages du foyer.
+
+**Mes agendas** (menu du compte, et Mon profil). Chacun y lie **ses** comptes
+Google ou CalDAV (Nextcloud, iCloud, Fastmail, autre) avec le « + » de la page. Chaque
+compte est une carte : son état (actif, en pause, à reprendre), ses agendas, ce qu'il
+a importé et envoyé, « Synchroniser maintenant » ; à droite, les derniers échanges.
+Les réglages d'un compte (`/agendas/:id`) se lisent en deux cartes, une par sens :
+*Vers le foyer* (agendas à importer, « Seulement mes créneaux » ou « Le titre et le
+lieu », qui les voit) et *Avec le foyer, dans les deux sens* (l'agenda au nom du
+foyer, quels rendez-vous y copier, qui voit ce qu'on y ajoute). Avant d'activer, un
+**essai à blanc** montre ce qui va se passer. Un compte en pause se reprend sur sa
+carte (reconnecter Google, ou ressaisir le mot de passe). Quand beaucoup de
+rendez-vous disparaissent d'un coup de l'agenda du foyer, un bandeau, en haut de
+toutes les pages, demande s'il faut les supprimer du foyer ou les garder.
+Administration › Agendas (`MANAGE_SERVER`) règle le client OAuth de Google, avec les
+étapes de la console Google et l'adresse de retour à copier. Fonctionnement :
+[calendar-sync.md](calendar-sync.md).
 
 **Les plugins.** Administration › Plugins liste ceux livrés avec MyHousehold ; un
 administrateur du serveur (`MANAGE_SERVER`) les active pour tout le foyer. **Gestion de stock** ajoute la

@@ -5,6 +5,7 @@
   import Accueil from './app/accueil/Accueil.svelte';
   import Taches from './app/taches/Taches.svelte';
   import Agenda from './app/agenda/Agenda.svelte';
+  import Agendas from './app/agendas/Agendas.svelte';
   import Foyer from './app/foyer/Foyer.svelte';
   import Profil from './app/compte/Profil.svelte';
   import Appareils from './app/compte/Appareils.svelte';
@@ -81,6 +82,8 @@
       <APropos />
     {:else if route.chemin.startsWith('/taches')}
       <Taches />
+    {:else if route.chemin === '/agendas' || route.chemin.startsWith('/agendas/')}
+      <Agendas />
     {:else if route.chemin.startsWith('/agenda')}
       <Agenda />
     {:else if route.chemin.startsWith('/foyer')}

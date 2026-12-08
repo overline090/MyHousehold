@@ -59,6 +59,20 @@ export async function demarrerFauxGoogle(port = 0): Promise<FauxGoogle> {
         res.end(v === undefined ? '' : JSON.stringify(v));
       };
 
+      // La page de connexion : on accepte d'office, et l'on renvoie vers
+      // l'adresse de retour avec un code, comme Google après « Autoriser ».
+      if (url.pathname === '/o/oauth2/v2/auth' && m === 'GET') {
+        const retour = new URL(url.searchParams.get('redirect_uri') ?? 'http://localhost');
+        const code = `code-${++n}`;
+        etat.codes.set(code, url.searchParams.get('code_challenge') ?? '');
+        retour.searchParams.set('state', url.searchParams.get('state') ?? '');
+        retour.searchParams.set('code', code);
+        retour.searchParams.set('scope', url.searchParams.get('scope') ?? '');
+        res.writeHead(302, { location: retour.toString() });
+        res.end();
+        return;
+      }
+
       if (url.pathname === '/token' && m === 'POST') {
         const p = new URLSearchParams(corps);
         if (p.get('grant_type') === 'authorization_code') {

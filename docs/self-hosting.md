@@ -93,7 +93,7 @@ Un pare-feu doit laisser passer les ports **3443/tcp**, **3480/tcp** (fiches) et
 | `REDIS_URL` | ✅ | File de jobs |
 | `MH_JWT_SECRET` | ✅ | Signature des tokens. 32 octets aléatoires |
 | `MH_ENCRYPTION_KEY` | ✅ | Chiffrement des identifiants d'agenda, clés des QR codes des fiches. 32 octets : la changer rend inutiles les QR codes imprimés |
-| `MH_PUBLIC_URL` | ✅ | URL publique, utilisée pour le callback OAuth |
+| `MH_PUBLIC_URL` | ✅ | URL publique. Si c'est une adresse HTTPS joignable d'Internet, Google revient tout seul après la connexion ; sinon on recopie l'adresse de retour (voir plus bas) |
 | `MH_ALLOW_REGISTRATION` | | `false` après la création des comptes du foyer |
 | `MH_DEFAULT_TIMEZONE` | | `Europe/Paris` par défaut |
 | `MH_HTTP_HOST` | | Adresse d'écoute HTTP. `127.0.0.1` avec docker-compose |
@@ -102,7 +102,7 @@ Un pare-feu doit laisser passer les ports **3443/tcp**, **3480/tcp** (fiches) et
 | `MH_MDNS` | | `false` coupe l'annonce sur le Wi-Fi |
 | `MH_UPDATE_CHECK` | | `false` coupe la vérification des mises à jour, donc tout appel sortant |
 | `MH_RELEASES_URL` / `MH_APP_RELEASES_URL` | | Où lire les versions publiées. À changer pour un miroir interne |
-| `MH_GOOGLE_CLIENT_ID` / `_SECRET` | | Seulement pour la synchro Google |
+| `MH_GOOGLE_CLIENT_ID` / `_SECRET` | | Client OAuth pour lier des comptes Google. Facultatif : il se règle aussi dans *Administration → Agendas* ; s'il est ici, il l'emporte |
 | `MH_FCM_SERVICE_ACCOUNT` | | Chemin du fichier de compte de service, pour le push |
 
 Génération des secrets :
@@ -233,19 +233,34 @@ dossier s'appelle `MyHousehold`. Sauvegardez avant.
 
 ## Configurer OAuth Google (optionnel)
 
+Seulement pour que les membres lient **leur compte Google** dans *Mes agendas*.
+CalDAV (Nextcloud, iCloud, Fastmail…) et l'agenda du téléphone n'en ont pas besoin.
+La page *Administration → Agendas* montre ces étapes avec les valeurs du serveur
+(adresse de retour à copier, type de client à choisir).
+
 À faire une fois, dans la console Google Cloud :
 
 1. Créer un projet.
-2. Activer l'API Google Calendar.
-3. Écran de consentement OAuth : type « externe », ajouter chaque membre du foyer en
-   **utilisateur test** (une application en mode test ne nécessite pas de validation
-   Google, et autorise jusqu'à 100 utilisateurs — largement suffisant).
-4. Identifiants → « ID client OAuth » → application Web.
-5. URI de redirection autorisée : `https://<votre-domaine>/calendars/google/callback`.
-6. Reporter l'ID et le secret dans `.env`, redémarrer.
+2. Activer l'**API Google Calendar**.
+3. Écran de consentement OAuth : type « externe ». Ajouter les scopes
+   `…/auth/calendar.readonly` et `…/auth/calendar.app.created`.
+4. Passer l'application **« En production »**. En mode test, Google retire l'accès
+   au bout de 7 jours et chaque compte devrait être déclaré à la main. Sans
+   validation, Google affiche un avertissement « application non validée » au
+   moment de se connecter : c'est votre propre projet, on peut continuer.
+5. Identifiants → « ID client OAuth » :
+   - si `MH_PUBLIC_URL` est une adresse HTTPS publique : **Application Web**, URI
+     de redirection autorisée `https://<votre-domaine>/calendars/google/callback` ;
+   - sinon (serveur seulement à la maison) : **Application de bureau**. Après la
+     connexion, Google renvoie sur `http://localhost/…`, une page qui ne s'ouvre
+     pas : on recopie son adresse dans MyHousehold, qui fait le reste.
+6. Coller l'ID et le secret dans *Administration → Agendas* (ou dans `.env`, puis
+   redémarrer). Le secret est chiffré avec `MH_ENCRYPTION_KEY` et n'est jamais
+   réaffiché.
 
-Si c'est trop lourd, les flux ICS ne demandent qu'un copier-coller d'URL et couvrent
-le besoin principal (voir [`calendar-sync.md`](calendar-sync.md)).
+Ce que MyHousehold peut faire avec ces droits : **lire** les agendas du compte, et
+**écrire seulement dans l'agenda qu'il a créé** (au nom du foyer). L'agenda
+principal reste hors d'atteinte. Détails : [`calendar-sync.md`](calendar-sync.md).
 
 ## Diagnostic
 
@@ -258,7 +273,7 @@ docker compose logs -f api
 |---|---|
 | Tâches non générées | Redis injoignable, ou job `tasks.materialize` en échec — voir `/health`, puis relancer avec `POST /api/v1/admin/jobs/tasks.materialize/run` |
 | Échéances décalées d'une heure | `timezone` du foyer mal réglé, ou conteneur en UTC avec une conversion manquante |
-| Agenda qui ne se met pas à jour | Délai normal des flux ICS (8 à 24 h), ou `lastError` sur le compte |
+| Agenda qui ne se met pas à jour | Passage toutes les 15 min (« Synchroniser maintenant » dans *Mes agendas*). Compte « en pause » : accès retiré, à reconnecter. Sinon la dernière erreur s'affiche sur la carte du compte |
 | Déconnexions répétées de l'app | `MH_JWT_SECRET` qui change à chaque redémarrage (valeur non persistée) |
 | Refus de démarrer avec « Configuration invalide » | Un secret manquant ou trop court dans `.env` ; le message nomme la variable |
 | `429` à l'inscription du cinquième membre | Limite de 20 inscriptions par heure et par IP ; attendre, ou créer les comptes depuis le serveur |

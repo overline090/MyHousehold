@@ -479,24 +479,41 @@ la fenêtre — ou s'il est déjà dépassé, sinon elle disparaîtrait de la vu
 elle compte le plus. La fenêtre par défaut est **la semaine qui vient**, ce que
 l'écran d'accueil montre sous « Rendez-vous de la semaine ».
 
-## Agendas externes *(à venir — v0.7)*
+## Agendas externes
 
 **Chaque compte lie son propre agenda** : ces routes sont sous `/users/me`, pas sous
-le foyer, parce qu'un agenda appartient à la personne.
+le foyer, parce qu'un agenda appartient à la personne. L'agenda d'un autre membre
+répond `404`, comme s'il n'existait pas. Le fonctionnement complet est dans
+[`calendar-sync.md`](calendar-sync.md).
 
 | Méthode | Route | Description |
 |---|---|---|
-| `GET` | `/users/me/calendars` | Mes comptes d'agenda |
-| `POST` | `/users/me/calendars/caldav` | `{ url, username, password }` |
-| `POST` | `/users/me/calendars/ics` | `{ url }` |
-| `GET` | `/users/me/calendars/google/authorize` | Renvoie l'URL de consentement |
-| `GET` | `/calendars/google/callback` | Callback OAuth (hors `/api`, non authentifié) |
-| `PATCH` | `/users/me/calendars/:id` | `busyOnly`, `defaultVisibility`, `isActive` |
-| `DELETE` | `/users/me/calendars/:id` | Supprime le compte et ses événements importés |
-| `POST` | `/users/me/calendars/:id/sync` | Force une synchro |
+| `GET` | `/users/me/calendars` | Mes comptes d'agenda, avec leur état et leurs derniers échanges |
+| `GET` | `/users/me/calendars/google` | `{ configured, mode }` — `mode` : `web` (retour automatique) ou `coller` (on recolle l'adresse) |
+| `POST` | `/users/me/calendars/google/start` | `{ accountId? }` → `{ url }`, l'adresse où se connecter chez Google. `accountId` reprend un compte en pause |
+| `POST` | `/users/me/calendars/google/finish` | `{ url }` — mode `coller` : l'adresse où Google a fini (`http://localhost/?code=…`) |
+| `GET` | `/calendars/google/callback` | Retour de Google en mode `web` (hors `/api`, non authentifié, lié par l'état OAuth) → `303` vers `/agendas/:id` |
+| `POST` | `/users/me/calendars/caldav` | `{ server, username, password, displayName? }` — découvre les agendas du compte |
+| `GET` | `/users/me/calendars/:id` | Un compte : ses agendas, ses réglages, son journal |
+| `PUT` | `/users/me/calendars/:id/password` | `{ password }` — nouveau mot de passe CalDAV, reprend un compte en pause |
+| `POST` | `/users/me/calendars/:id/trial` | Essai à blanc avec des réglages : ce qui sera importé et envoyé, sans rien écrire |
+| `PUT` | `/users/me/calendars/:id/settings` | `{ selected[], busyOnly, defaultVisibility, pushEnabled, pushScope, pushVisibility, displayName? }` — enregistre, active, synchronise |
+| `POST` | `/users/me/calendars/:id/sync` | Synchroniser maintenant |
+| `POST` | `/users/me/calendars/:id/deletions` | `{ answer: CONFIRM \| KEEP }` — suppressions faites d'un coup chez le fournisseur |
+| `DELETE` | `/users/me/calendars/:id` | Retire le compte et ses rendez-vous importés ; `?removeRemote=true` supprime aussi l'agenda du foyer chez le fournisseur |
 
-Les identifiants sont **écrits seulement** : aucune route ne les relit, y compris
+Les identifiants (mot de passe CalDAV, jetons Google) sont chiffrés avec
+`MH_ENCRYPTION_KEY` et **écrits seulement** : aucune route ne les relit, y compris
 pour le propriétaire.
+
+Le client OAuth de Google se règle dans l'Administration (droit `MANAGE_SERVER`) ;
+le secret n'est jamais relu :
+
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/admin/calendars/google` | `{ configured, source: env \| server \| null, clientId, mode, redirectUri }` — `env` : variables `MH_GOOGLE_CLIENT_*`, prioritaires |
+| `PUT` | `/admin/calendars/google` | `{ clientId, clientSecret }` |
+| `DELETE` | `/admin/calendars/google` | Oublie le client enregistré (les comptes Google liés passent en pause au prochain passage) |
 
 ## Synchronisation mobile *(à venir — v0.4)*
 

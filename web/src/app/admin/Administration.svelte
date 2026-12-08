@@ -8,6 +8,7 @@
   import Serveur from './Serveur.svelte';
   import Activite from './Activite.svelte';
   import Plugins from './Plugins.svelte';
+  import Agendas from './Agendas.svelte';
 
   /**
    * L'administration : une page dédiée, avec sa navigation. Chaque
@@ -20,6 +21,7 @@
     { chemin: 'serveur', libelle: 'Serveur', droit: 'MANAGE_SERVER' },
     { chemin: 'activite', libelle: 'Activité', droit: 'MANAGE_SERVER' },
     { chemin: 'plugins', libelle: 'Plugins', droit: 'MANAGE_SERVER' },
+    { chemin: 'agendas', libelle: 'Agendas', droit: 'MANAGE_SERVER' },
   ];
 
   const permises = $derived(RUBRIQUES.filter((r) => aLeDroit(r.droit)));
@@ -58,6 +60,8 @@
       <Activite />
     {:else if active.chemin === 'plugins'}
       <Plugins />
+    {:else if active.chemin === 'agendas'}
+      <Agendas />
     {:else}
       <AVenir nom={active.libelle} />
     {/if}

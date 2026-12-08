@@ -2,6 +2,7 @@
   import { ApiError } from '../../lib/api';
   import { api, seConnecter, session, type Utilisateur } from '../../lib/session.svelte';
   import Photo from '../Photo.svelte';
+  import { aller } from '../../lib/route.svelte';
 
   /** Mon profil : photo, identité, mot de passe, et la seule sortie du foyer — supprimer son compte. */
   const moi = $derived(session.utilisateur!);
@@ -151,10 +152,19 @@
   </form>
 
   <section class="carte">
-    <h3>Mon agenda personnel</h3>
+    <h3>Mes agendas</h3>
     <p class="muet">
-      Relier son agenda (Google, Nextcloud…) arrive avec la synchronisation des agendas : vos rendez-vous y
-      apparaîtront comme « Occupé », sans leur titre, sauf si vous choisissez de les partager.
+      Liez votre agenda Google ou CalDAV (Nextcloud, iCloud…) : le foyer voit vos créneaux en « Indisponible », sans
+      leur titre, sauf si vous choisissez de les partager ; et les rendez-vous du foyer arrivent dans votre agenda.
+    </p>
+    <p>
+      <a
+        href="/agendas"
+        onclick={(e) => {
+          e.preventDefault();
+          aller('/agendas');
+        }}>Mes agendas ›</a
+      >
     </p>
     <hr />
     {#if !suppression}

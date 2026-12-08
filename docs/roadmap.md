@@ -122,12 +122,14 @@ terminal.
       ([updates.md](https://github.com/overline090/MyHousehold-android/blob/main/docs/updates.md))
 - [ ] Miroir de l'APK servi par le serveur du foyer
 
-## v0.7 — Agendas externes
+## v0.7 — Agendas externes (fait, serveur 0.13.0)
 
-- [ ] Import de flux ICS
-- [ ] CalDAV avec synchro incrémentale
-- [ ] OAuth Google en lecture seule
-- [ ] Mode `busyOnly`
+- [x] Agenda du téléphone, dans l'app, sans serveur
+- [x] Comptes CalDAV (Nextcloud, iCloud, Fastmail…)
+- [x] Comptes Google (OAuth, client du foyer réglé dans l'Administration)
+- [x] Mode `busyOnly` (« Indisponible »), par défaut
+- [x] Agenda dédié au nom du foyer, dans les deux sens, avec essai à blanc
+- [ ] ~~Flux ICS~~ : abandonnés, trop lents à se rafraîchir (8 à 24 h)
 
 ## v0.8 — Notifications
 

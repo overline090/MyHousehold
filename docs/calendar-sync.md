@@ -2,132 +2,148 @@
 
 Objectif : voir dans MyHousehold les disponibilités réelles de chaque membre, sans
 l'obliger à ressaisir son agenda ni à exposer le contenu de son agenda
-professionnel.
+professionnel — et, s'il le veut, retrouver les rendez-vous du foyer dans son propre
+agenda.
+
+Deux chemins existent :
+
+- **l'agenda du téléphone** (app Android, depuis la 0.13.0 de l'app) : l'app lit et
+  écrit l'agenda du téléphone, sans serveur ;
+- **les comptes Google et CalDAV** (serveur 0.13.0) : c'est le serveur qui parle au
+  fournisseur, toutes les 15 minutes, que le téléphone soit allumé ou non. C'est ce
+  que décrit ce document.
+
+Les deux suivent les mêmes règles de rapprochement (`core/AgendaDuTelephone.kt` côté
+app, `src/calendars/rapprochement.ts` côté serveur).
 
 ## Modèle
 
 Un `CalendarAccount` appartient à un **utilisateur**, jamais au foyer : c'est son
-agenda, il en garde le contrôle et peut le retirer à tout moment. Ce qui est partagé
-avec le foyer est déterminé par deux réglages :
+agenda, il en garde le contrôle et peut le retirer à tout moment. On le lie depuis
+l'interface web, **Mes agendas** (menu du compte). Un compte lié ne fait rien tant
+que ses réglages n'ont pas été enregistrés une première fois (`activatedAt`) : on
+choisit d'abord, on voit ce qui va se passer (essai à blanc), puis on active.
+
+Dans un sens — **ses agendas vers le foyer** :
 
 | Réglage | Effet |
 |---|---|
-| `busyOnly` | N'importe que la plage horaire. Le titre devient « Occupé ». |
+| `selected` | Les agendas du compte à importer. Au premier lien : l'agenda principal seul |
+| `busyOnly` | N'importe que la plage horaire, titrée « Indisponible », sans lieu |
 | `defaultVisibility` | `HOUSEHOLD` (visible de tous) ou `PRIVATE` (soi seul) |
 
 `busyOnly` est activé **par défaut**. Le réglage le plus protecteur doit être celui
-qu'on obtient sans rien configurer.
+qu'on obtient sans rien configurer. Un événement marqué privé chez le fournisseur
+arrive toujours en « Indisponible », quel que soit le réglage.
 
-Les événements importés sont **en lecture seule** en v1 (`source = IMPORTED`). Toute
-tentative de modification renvoie `409 APPOINTMENT_READ_ONLY`.
+Dans l'autre — **le foyer vers un agenda dédié** (`pushEnabled`, désactivé par
+défaut) :
 
-## Les trois fournisseurs
+| Réglage | Effet |
+|---|---|
+| `pushScope` | `PARTICIPATING` : les rendez-vous où l'on participe ; `ALL` : tous ceux qu'on voit |
+| `pushVisibility` | Qui voit, au foyer, ce qu'on ajoute dans l'agenda dédié |
 
-### 1. Flux ICS (le plus simple)
+## Les deux fournisseurs
 
-L'utilisateur colle l'URL privée que Google, Outlook ou Nextcloud fournissent
-(« adresse secrète au format iCal »).
+### CalDAV (RFC 4791)
 
-- Lecture seule par nature, aucun OAuth, aucune configuration serveur.
-- Synchro par `GET` conditionnel (`If-None-Match` / `If-Modified-Since`) : on ne
-  retélécharge que si le flux a changé.
-- Limite réelle : les fournisseurs rafraîchissent ces flux **toutes les 8 à 24 h**.
-  Un rendez-vous créé le matin peut n'apparaître que le soir. À dire clairement dans
-  l'interface, sinon l'utilisateur croira à un bug.
+Pour Nextcloud, iCloud, Fastmail, Baïkal, Radicale…
 
-### 2. CalDAV (RFC 4791)
+- Adresse du serveur, identifiant, **mot de passe d'application** de préférence.
+- Découverte : l'adresse donnée, puis `/.well-known/caldav`, puis
+  `/remote.php/dav/` ; `current-user-principal` → `calendar-home-set` → les
+  collections qui acceptent des `VEVENT`.
+- Lecture par `REPORT calendar-query` sur la fenêtre (récurrences déroulées par
+  le serveur, avec `ical.js`).
+- Agenda dédié créé par `MKCALENDAR`, écritures par `PUT` (`If-None-Match: *` pour
+  une création, `If-Match` pour une modification ou une suppression ; un `412`
+  remet le geste au passage suivant).
 
-Pour Nextcloud, Baïkal, Radicale, Fastmail, iCloud.
+### Google Calendar (OAuth 2.0)
 
-- Authentification basique sur HTTPS (ou mot de passe d'application).
-- Synchro incrémentale via `ctag` sur la collection puis `ETag` par événement : un
-  `REPORT sync-collection` renvoie uniquement les changements.
-- Temps réel ou presque, et bidirectionnel à terme. C'est la voie à privilégier
-  pour qui auto-héberge déjà son agenda.
+- Scopes **`calendar.readonly`** (lire tous ses agendas) et
+  **`calendar.app.created`** (ne lire et écrire **que** les agendas créés par
+  MyHousehold). Le serveur ne peut pas modifier l'agenda principal, même par bug.
+- OAuth avec PKCE, `access_type=offline` ; le jeton de rafraîchissement est chiffré
+  (`MH_ENCRYPTION_KEY`).
+- Pas de `syncToken` : chaque passage relit toute la fenêtre. Pour un foyer, quelques
+  centaines d'événements au plus, c'est plus simple et ça n'a pas de cas `410 Gone`.
+- Pas de webhooks (`watch`) : ils exigent une URL publique en HTTPS. Polling toutes
+  les 15 minutes, et « Synchroniser maintenant » dans l'interface.
 
-### 3. Google Calendar (OAuth 2.0)
+**Le client OAuth est celui du foyer.** L'administrateur crée un projet Google
+Cloud et un identifiant OAuth, puis le colle dans *Administration → Agendas* (ou
+dans `MH_GOOGLE_CLIENT_ID` / `_SECRET`, prioritaires). Pas de relais central :
+le projet n'en veut pas. Deux façons de revenir de chez Google :
 
-Le plus demandé, et le plus contraignant à mettre en place.
+| Mode | Quand | Comment |
+|---|---|---|
+| `web` | `MH_PUBLIC_URL` est une adresse publique en HTTPS | Client « Application Web », retour sur `https://<domaine>/calendars/google/callback` |
+| `coller` | Sinon (serveur seulement sur le réseau de la maison) | Client « Application de bureau », retour sur `http://localhost` : la page ne s'ouvre pas, on recopie son adresse dans MyHousehold |
 
-- Scope **`calendar.readonly`** en v1. Demander l'écriture dès le départ ferait
-  échouer la validation Google sans justification d'usage.
-- Synchro incrémentale par `syncToken` (`events.list`). Un token expiré renvoie
-  `410 Gone` → il faut refaire une synchro complète ; ce cas **doit** être géré, il
-  arrive naturellement après quelques semaines.
-- `watch` (webhooks) est possible mais exige une URL publique en HTTPS avec un
-  certificat valide : incompatible avec beaucoup d'auto-hébergements. On reste donc
-  en polling toutes les 15 minutes.
+Pas à pas : [`self-hosting.md`](self-hosting.md#configurer-oauth-google-optionnel).
 
-**Contrainte à connaître avant de se lancer :** le callback OAuth impose une URL de
-redirection accessible, et chaque hébergeur a la sienne. Trois chemins possibles :
-
-1. L'utilisateur crée **son propre** projet Google Cloud et ses identifiants OAuth
-   (`MH_GOOGLE_CLIENT_ID` / `_SECRET`). Souverain, mais une bonne demi-heure de
-   manipulations dans une console peu accueillante.
-2. Un relais de callback hébergé par le projet, qui ne fait que renvoyer le code vers
-   l'instance. Confortable, mais cela réintroduit une dépendance centrale que le
-   projet veut éviter.
-3. Le flux « appareil » (device flow). Google ne le propose pas pour l'API Calendar.
-
-**Retenu : l'option 1**, documentée pas à pas dans
-[`self-hosting.md`](self-hosting.md). L'option 2 reste discutable si la mise en route
-se révèle trop dissuasive à l'usage — avis de contributeurs bienvenus.
-
-## Boucle de synchronisation
+## Un passage de synchronisation
 
 ```
-calendar.sync (toutes les 15 min, par compte actif)
+calendars.sync (toutes les 15 min) → pour chaque compte actif et activé
   │
-  ├─ 1. Récupère les changements (syncToken | ctag/ETag | ETag HTTP)
-  ├─ 2. Pour chaque événement distant :
-  │      ├─ connu (ExternalEvent) et ETag identique → ignorer
-  │      ├─ connu et modifié                        → mettre à jour l'Appointment
-  │      └─ inconnu                                 → créer l'Appointment + le mapping
-  ├─ 3. Marque lastSeenAt sur tout ce qui a été vu
-  ├─ 4. Après une synchro *complète* : supprime ce qui n'a pas été revu
-  └─ 5. Écrit lastSyncAt, ou lastError + lastErrorAt
+  ├─ 1. Import : pour chaque agenda choisi, les occurrences d'aujourd'hui − 7 j
+  │      à + 90 j. Chaque occurrence devient un rendez-vous IMPORTED
+  │      (externalUid = agenda|clé de l'occurrence), le propriétaire en participant.
+  │      Ignorés : les événements « disponible », annulés, ou refusés.
+  │      Ce qui n'a pas été revu dans la fenêtre est supprimé (soft delete).
+  │
+  ├─ 2. Envoi (si activé) : relit l'agenda dédié, rapproche avec le foyer
+  │      (d'aujourd'hui à + 90 j) grâce à la table PushedEvent, applique les gestes.
+  │
+  └─ 3. Journal (30 entrées), lastSyncAt — ou lastError
 ```
 
-L'étape 4 ne s'exécute **jamais** après une synchro incrémentale : un delta ne
-contient par définition qu'une partie des événements, et appliquer la règle « non vu
-donc supprimé » y effacerait tout l'agenda.
+La fenêtre complète est relue à chaque fois : la règle « non revu donc supprimé »
+est donc toujours appliquée à une liste complète, jamais à un delta.
 
-## Récurrences et exceptions
+Un verrou par compte empêche deux passages simultanés (planificateur et bouton).
 
-Les événements récurrents arrivent avec une `RRULE`, des `EXDATE` et parfois des
-instances modifiées (`RECURRENCE-ID`). En v1, on stocke la règle telle quelle sur
-l'`Appointment` et on déroule à l'affichage ; les instances modifiées deviennent des
-`Appointment` distincts portant le même `externalUid` et une `recurrenceId`.
+## L'agenda dédié, dans les deux sens
 
-Une récurrence sans fin est bornée à l'horizon d'affichage (±90 jours), jamais
-déroulée intégralement.
+Le serveur crée chez le fournisseur un agenda au **nom du foyer**, et n'écrit que
+là. Les règles :
 
-## Fuseaux horaires
+- le foyer y est copié tel quel ; un rendez-vous importé d'un autre membre y arrive
+  avec son prénom (« Indisponible — Alex ») ; ceux importés de ce même compte n'y
+  sont pas recopiés ;
+- ce qu'on y **ajoute** arrive au foyer, avec soi comme participant, et l'activité
+  du foyer le dit (« a ajouté « X » depuis Google ») ;
+- ce qu'on y **modifie** ou **supprime** est repris au foyer, si on en a le droit ;
+- ce qui ne peut pas se changer de là-bas (une fois d'une série répétée, un
+  rendez-vous importé, ou faute de droit) y est **remis comme avant** ;
+- un événement répété créé là-bas y reste, sans être importé, et le journal le dit ;
+- **plus de 3 suppressions d'un coup** ne sont pas appliquées : un bandeau demande
+  « Les garder » ou « Supprimer du foyer » (`POST …/deletions`). Une erreur de
+  manipulation dans un agenda ne vide pas le foyer ;
+- si l'agenda dédié a disparu, l'envoi se désactive et le journal le dit.
 
-Les événements iCalendar portent souvent un `TZID` plutôt qu'un instant UTC
-(`DTSTART;TZID=Europe/Paris:20261027T190000`). La conversion utilise la base de
-fuseaux du système, et les événements « journée entière » (`VALUE=DATE`) restent des
-dates sans heure — les convertir en instants les décale d'un jour pour les
-utilisateurs à l'ouest de Greenwich.
+L'**essai à blanc** (`POST …/trial`) fait tout ce calcul sans rien écrire, et
+l'interface le montre avant la première activation : combien de rendez-vous seront
+importés, combien envoyés, avec des exemples.
+
+## Fuseaux horaires et récurrences
+
+Les heures avec `TZID` IANA sont converties par luxon ; un `TZID` à la Outlook
+(« Romance Standard Time ») par le `VTIMEZONE` joint. Une heure « flottante » est lue
+dans le fuseau du foyer. Une journée entière (`VALUE=DATE`) devient minuit local,
+fin exclusive. Les récurrences (`RRULE`, `EXDATE`, instances modifiées par
+`RECURRENCE-ID`) sont déroulées sur la fenêtre, jamais au-delà.
 
 ## Gestion des pannes
 
 | Panne | Comportement |
 |---|---|
-| Serveur distant injoignable | Backoff exponentiel, 5 tentatives, puis `lastError` et attente du cycle suivant |
-| Identifiants invalidés (401/403) | Compte marqué `isActive = false`, notification à son propriétaire |
-| `syncToken` expiré (410) | Synchro complète automatique |
-| Flux ICS malformé | Rejet du lot entier, `lastError` renseigné. Jamais d'import partiel : mieux vaut un agenda vieux d'une heure qu'un agenda à moitié faux |
+| Identifiants refusés (401, 403 hors quota, jeton révoqué) | Compte **en pause** (`isActive = false`), carte « À reprendre » dans Mes agendas : on reconnecte Google ou on ressaisit le mot de passe |
+| Autre erreur (réseau, 5xx, réponse illisible) | `lastError`, une seule ligne au journal, nouvel essai au passage suivant |
+| Conflit d'écriture (412) | Geste remis au passage suivant |
+| Client Google retiré par l'administrateur | Comptes Google en pause au passage suivant |
 
-Les erreurs de synchro d'un membre n'affectent jamais les autres : chaque compte est
-traité dans son propre job.
-
-## Écriture vers l'extérieur (v2)
-
-Pousser un rendez-vous MyHousehold vers l'agenda personnel est très demandé, et
-notablement plus risqué : un bug d'écriture peut détruire des données dans l'agenda
-de quelqu'un. Prérequis avant d'ouvrir le sujet :
-
-- un agenda dédié, créé par MyHousehold (« Foyer »), jamais l'agenda principal ;
-- ne jamais toucher un événement dont `externalUid` n'a pas été créé par nous ;
-- un mode simulation vérifiable avant la première écriture réelle.
+Les erreurs d'un compte n'affectent jamais les autres.
