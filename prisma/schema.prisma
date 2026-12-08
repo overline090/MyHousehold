@@ -89,6 +89,13 @@ enum SyncDirection {
   BOTH
 }
 
+enum PushScope {
+  /// Les rendez-vous où l'on participe.
+  PARTICIPATING
+  /// Tous ceux du foyer qu'on peut voir.
+  ALL
+}
+
 enum PushProvider {
   FCM
   UNIFIEDPUSH
@@ -217,6 +224,10 @@ model Household {
   inviteTtlHours   Int     @default(168)
   /// Les plugins activés, par identifiant : { "stock": true }.
   plugins          Json    @default("{}")
+  /// Les identifiants Google de ce serveur, pour lier les agendas Google :
+  /// { clientId, clientSecret }, chiffrés (MH_ENCRYPTION_KEY). Les variables
+  /// MH_GOOGLE_CLIENT_ID et _SECRET, si elles existent, passent avant.
+  googleClient     Bytes?
 
   createdAt DateTime  @default(now()) @db.Timestamptz
   updatedAt DateTime  @updatedAt @db.Timestamptz
@@ -481,6 +492,34 @@ model CalendarAccount {
   /// partager ses disponibilités ne doit pas exposer son agenda pro.
   busyOnly          Boolean               @default(true)
 
+  /// Le compte chez le fournisseur (adresse Google, identifiant CalDAV).
+  accountLabel String?
+  /// Adresse CalDAV de la collection des agendas (calendar-home-set).
+  homeUrl      String?
+  /// Les agendas du compte, et ceux dont le foyer voit les créneaux :
+  /// [{ id, name, color, selected }].
+  calendars    Json    @default("[]")
+
+  /// « Avec le foyer, dans les deux sens » : un agenda à MyHousehold dans
+  /// le compte, et lui seul. Ce qu'on y change revient au foyer.
+  pushEnabled    Boolean               @default(false)
+  pushScope      PushScope             @default(PARTICIPATING)
+  /// La visibilité de ce qu'on y ajoute, quand l'événement ne dit rien.
+  pushVisibility AppointmentVisibility @default(HOUSEHOLD)
+  /// L'identifiant (Google) ou l'adresse (CalDAV) de cet agenda.
+  pushCalendarId String?
+
+  /// Nul tant que l'essai à blanc n'a pas été confirmé : rien n'est écrit,
+  /// ni au foyer ni chez le fournisseur, avant.
+  activatedAt      DateTime? @db.Timestamptz
+  /// Des suppressions en nombre, faites chez le fournisseur, qui attendent
+  /// qu'on y réponde : [{ key, title }].
+  pendingDeletions Json      @default("[]")
+  /// La réponse donnée, appliquée à la synchronisation suivante.
+  deletionAnswer   String?
+  /// « Derniers échanges » : [{ kind, text, at }], les plus récents d'abord.
+  journal          Json      @default("[]")
+
   /// syncToken Google, ctag CalDAV ou ETag HTTP selon le fournisseur.
   syncCursor  String?
   lastSyncAt  DateTime? @db.Timestamptz
@@ -494,10 +533,31 @@ model CalendarAccount {
 
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   externalEvents ExternalEvent[]
+  pushedEvents   PushedEvent[]
 
   @@index([userId])
   @@index([isActive, lastSyncAt])
   @@map("calendar_account")
+}
+
+/// Un événement de l'agenda à MyHousehold, chez le fournisseur : ce qu'on
+/// y a écrit, ou ce qu'on y a vu et laissé (une répétition créée là-bas).
+model PushedEvent {
+  calendarAccountId String   @db.Uuid
+  /// Identifiant Google de l'événement, ou adresse CalDAV.
+  remoteId          String
+  /// Le rendez-vous du foyer ; « id@début » pour une fois d'une série.
+  /// Nul pour un événement laissé chez le fournisseur.
+  key               String?
+  etag              String?
+  /// Le passé ne bouge plus : au-delà de la fenêtre, on n'y touche pas.
+  endAt             DateTime @db.Timestamptz
+
+  account CalendarAccount @relation(fields: [calendarAccountId], references: [id], onDelete: Cascade)
+
+  @@id([calendarAccountId, remoteId])
+  @@index([calendarAccountId, key])
+  @@map("pushed_event")
 }
 
 model ExternalEvent {

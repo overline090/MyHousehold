@@ -20,6 +20,11 @@ const SCHEDULES: { name: string; pattern: string; description: string }[] = [
     description: 'passage en « manquée », tous les quarts d’heure',
   },
   {
+    name: JobName.SYNC_CALENDARS,
+    pattern: '*/15 * * * *',
+    description: 'synchronisation des agendas liés, tous les quarts d’heure',
+  },
+  {
     name: JobName.CHECK_RELEASES,
     // Une fois par jour suffit, et à une heure creuse : personne
     // n'attend une mise à jour à la minute près.

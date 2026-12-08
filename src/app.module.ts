@@ -22,6 +22,7 @@ import { FichesModule } from './fiches/fiches.module';
 import { AdminModule } from './admin/admin.module';
 import { AgendaModule } from './agenda/agenda.module';
 import { AppointmentsModule } from './appointments/appointments.module';
+import { CalendarsModule } from './calendars/calendars.module';
 import { HouseholdsModule } from './households/households.module';
 import { NetworkModule } from './network/network.module';
 import { ReleasesModule } from './releases/releases.module';
@@ -57,6 +58,7 @@ function interfaceWeb(): DynamicModule[] {
         '/version',
         '/identity',
         '/app-release',
+        '/calendars/{*path}',
         '/setup/{*path}',
         '/f/{*path}',
       ],
@@ -112,6 +114,7 @@ function interfaceWeb(): DynamicModule[] {
     TasksModule,
     AppointmentsModule,
     AgendaModule,
+    CalendarsModule,
     ActivityModule,
     SchedulerModule,
     NetworkModule,

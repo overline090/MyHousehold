@@ -1,12 +1,13 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
+import { CalendarsService } from '../calendars/calendars.service';
 import { ReleasesService } from '../releases/releases.service';
 import { TasksService } from '../tasks/tasks.service';
 import { JobName, TASKS_QUEUE } from './job-names';
 
 /**
- * Les deux jobs sont des balayages idempotents : rejouer un passage ne
+ * Les jobs sont des balayages idempotents : rejouer un passage ne
  * crée rien en double et ne corrompt rien. C'est ce qui permet de les
  * relancer sans précaution après une coupure de courant — cas banal sur
  * un serveur domestique.
@@ -18,6 +19,7 @@ export class TasksProcessor extends WorkerHost {
   constructor(
     private readonly tasks: TasksService,
     private readonly releases: ReleasesService,
+    private readonly calendars: CalendarsService,
   ) {
     super();
   }
@@ -32,6 +34,9 @@ export class TasksProcessor extends WorkerHost {
 
       case JobName.CHECK_RELEASES:
         return this.releases.check();
+
+      case JobName.SYNC_CALENDARS:
+        return this.calendars.synchroniserTout();
 
       default:
         // Un job inconnu vient d'une version antérieure restée dans

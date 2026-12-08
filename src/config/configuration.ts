@@ -33,10 +33,9 @@ const schema = z.object({
   // secret de 8 caractères donne une fausse impression de sécurité.
   MH_JWT_SECRET: z.string().min(32),
 
-  // Chiffre les identifiants d'agenda. Pas encore lu par le code (la
-  // synchronisation d'agenda arrive en v0.5), mais exigé dès maintenant :
-  // la clé doit être fixée et sauvegardée AVANT que des identifiants
-  // soient chiffrés avec elle, sinon ils deviennent irrécupérables.
+  // Chiffre les identifiants d'agenda (jetons Google, mots de passe
+  // CalDAV) et le code secret Google du serveur. À sauvegarder à part de
+  // la base : la perdre oblige chacun à relier ses agendas.
   MH_ENCRYPTION_KEY: z.string().min(32),
 
   MH_PUBLIC_URL: z.string().url(),
@@ -84,6 +83,9 @@ const schema = z.object({
 
   MH_GOOGLE_CLIENT_ID: z.string().optional(),
   MH_GOOGLE_CLIENT_SECRET: z.string().optional(),
+  // Pour les tests seulement : un faux Google à la place des adresses
+  // de Google (autorisation, jeton et API sous une même base).
+  MH_GOOGLE_BASE_URL: z.string().url().optional(),
 });
 
 export type AppConfig = z.infer<typeof schema>;
