@@ -11,6 +11,17 @@
   import Photo from '../Photo.svelte';
   import { imageDeLArticle, type Article } from '../stock/donnees';
   import Vignette from '../stock/Vignette.svelte';
+  import Jauge from '../sante/Jauge.svelte';
+  import {
+    attenduA,
+    chargerVue,
+    dateLocale,
+    jourDeLaSemaine,
+    litres,
+    minuteDuJour,
+    nouvelId,
+    type VueDeQuelquun,
+  } from '../../lib/sante';
   import FicheLecture from '../taches/FicheLecture.svelte';
   import {
     chargerAccueil,
@@ -38,8 +49,9 @@
   const TUILES = $derived<Record<string, string>>({
     ...BASE,
     ...(pluginActif('stock') ? { 'a-racheter': 'À racheter' } : {}),
+    ...(pluginActif('sante') ? { boire: 'Boire', sport: 'Sport aujourd’hui' } : {}),
   });
-  const PAR_DEFAUT: Tuile[] = [
+  const BASE_PAR_DEFAUT: Tuile[] = [
     { id: 'en-retard', colonnes: 8 },
     { id: 'aujourd-hui', colonnes: 4 },
     { id: 'mes-taches', colonnes: 6 },
@@ -47,6 +59,11 @@
     { id: 'a-surveiller', colonnes: 6 },
     { id: 'autres', colonnes: 6 },
   ];
+  /** Boire et le sport du jour s'ajoutent à l'accueil de qui ne l'a pas encore personnalisé. */
+  const PAR_DEFAUT = $derived<Tuile[]>([
+    ...(pluginActif('sante') ? [{ id: 'boire', colonnes: 6 }, { id: 'sport', colonnes: 6 }] : []),
+    ...BASE_PAR_DEFAUT,
+  ]);
   /** Les dispositions enregistrées avant le redimensionnement à la main. */
   const LARGEURS: Record<Taille, number> = { S: 4, M: 6, L: 8, XL: 12 };
 
@@ -80,14 +97,18 @@
 
   /** Les articles à racheter ou bientôt périmés, quand le plugin Gestion de stock est activé. */
   let aRacheter = $state<Article[]>([]);
+  /** Ce que j'ai bu et mes rappels de sport, quand le plugin Santé est activé. */
+  let sante = $state<VueDeQuelquun | null>(null);
 
   async function charger() {
     if (!session.utilisateur) return;
     try {
       const stock = pluginActif('stock') && aLeDroit('VIEW');
-      [donnees, aRacheter] = await Promise.all([
+      const avecSante = pluginActif('sante');
+      [donnees, aRacheter, sante] = await Promise.all([
         chargerAccueil(fuseau, session.utilisateur.id),
         stock ? api<Article[]>('/stock/to-buy').catch(() => []) : Promise.resolve([]),
+        avecSante ? chargerVue(session.utilisateur.id).catch(() => null) : Promise.resolve(null),
       ]);
       erreur = null;
     } catch (e) {
@@ -99,6 +120,28 @@
     void barre.rafraichir;
     void charger();
   });
+
+  const eau = $derived.by(() => {
+    const d = sante?.drinks;
+    if (!d) return null;
+    const maintenant = new Date();
+    const jour = dateLocale(maintenant, fuseau);
+    const objectif = d.goals.find((g) => g.date === jour)?.goalMl ?? 1600;
+    const bu = d.list.filter((b) => dateLocale(new Date(b.at), fuseau) === jour).reduce((s, b) => s + b.ml, 0);
+    const minute = minuteDuJour(maintenant, fuseau);
+    const attendu = minute > d.dayStart && minute < d.dayEnd ? attenduA(objectif, minute, d.dayStart, d.dayEnd) : null;
+    return { bu, objectif, attendu };
+  });
+
+  const sportDuJour = $derived.by(() => {
+    const j = jourDeLaSemaine(new Date(), fuseau);
+    return (sante?.sport ?? []).filter((r) => r.active && r.days & (1 << j)).map((r) => ({ id: r.id, name: r.name, heure: r.times[j] }));
+  });
+
+  async function boire(ml: number) {
+    await api('/sante/drinks', { method: 'POST', body: JSON.stringify({ id: nouvelId(), at: new Date().toISOString(), ml }) }).catch(() => {});
+    void charger();
+  }
 
   // En tête de l'accueil : Personnaliser, et « Ajouter » (une tâche ou un rendez-vous, en deux champs).
   const peutAjouter = $derived(aLeDroit('MANAGE_TASKS') || aLeDroit('MANAGE_APPOINTMENTS'));
@@ -236,6 +279,10 @@
         return donnees.autres.length;
       case 'a-racheter':
         return aRacheter.length;
+      case 'boire':
+        return sante?.drinks ? 1 : 0;
+      case 'sport':
+        return sportDuJour.length;
       default:
         return 1;
     }
@@ -371,6 +418,22 @@
     {/each}
     {#if contenu(id) === 0}<p class="muet">Rien à racheter.</p>{/if}
     <button class="lien voir" onclick={() => aller('/stock')}>Voir le stock ›</button>
+  {:else if id === 'boire' && eau}
+    <p><strong class="litres">{litres(eau.bu)}</strong> <span class="muet">sur {litres(eau.objectif)}</span></p>
+    <Jauge bu={eau.bu} objectif={eau.objectif} attendu={eau.attendu} />
+    <div class="boire">
+      <button onclick={() => boire(250)}>+ 1 verre · 25 cl</button>
+      <button onclick={() => boire(500)}>+ 50 cl</button>
+    </div>
+    <button class="lien voir" onclick={() => aller('/sante')}>Voir Boire ›</button>
+  {:else if id === 'sport'}
+    {#each sportDuJour as r (r.id)}
+      <div class="carte-tache">
+        <div class="texte"><h3>{r.name}</h3><p class="muet">Rappel à {r.heure}</p></div>
+      </div>
+    {/each}
+    {#if contenu(id) === 0}<p class="muet">Pas de sport prévu aujourd’hui.</p>{/if}
+    <button class="lien voir" onclick={() => aller('/sante?onglet=sport')}>Voir mes rappels ›</button>
   {/if}
 {/snippet}
 
@@ -915,6 +978,21 @@
     font-weight: 600;
   }
 
+  .litres {
+    font-size: 26px;
+    color: var(--eau);
+  }
+  .boire {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .boire button {
+    min-height: 36px;
+    padding: 4px 12px;
+    font-size: 14px;
+  }
   button.voir {
     align-self: flex-start;
     color: var(--gris);

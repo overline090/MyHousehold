@@ -131,6 +131,15 @@ terminal.
 - [x] Agenda dédié au nom du foyer, dans les deux sens, avec essai à blanc
 - [ ] ~~Flux ICS~~ : abandonnés, trop lents à se rafraîchir (8 à 24 h)
 
+## Plugin Santé (fait, serveur et app 0.14.0)
+
+- [x] Boire : objectif selon des repères (ou le sien), + 0,5 L les jours de sport,
+      rappel seulement quand on est en retard sur le rythme
+- [x] Poids : courbe, moyenne de la semaine, IMC, tour de taille, objectif avec rythme
+- [x] Rappels de sport : jours, heure commune ou par jour, OK / Dans 30 min / Pas aujourd'hui
+- [x] Tout privé par défaut ; partage au foyer choisi par chacun ; suivi des enfants
+- [x] Health Connect dans l'app (hydratation, poids, taille), activable
+
 ## v0.8 — Notifications
 
 - [ ] Rappels configurables

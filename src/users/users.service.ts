@@ -351,6 +351,11 @@ export class UsersService {
       await tx.calendarAccount.deleteMany({ where: { userId: target.id } });
       await tx.notificationPreference.deleteMany({ where: { userId: target.id } });
       await tx.reminder.deleteMany({ where: { userId: target.id } });
+      // La santé ne regarde que la personne : rien n'en reste.
+      await tx.healthDrink.deleteMany({ where: { userId: target.id } });
+      await tx.healthWeighing.deleteMany({ where: { userId: target.id } });
+      await tx.healthSportReminder.deleteMany({ where: { userId: target.id } });
+      await tx.healthProfile.deleteMany({ where: { userId: target.id } });
 
       await tx.user.update({
         where: { id: target.id },

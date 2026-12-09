@@ -329,6 +329,17 @@ ne retoucher que ce qui a changé.
 
 ---
 
+## Santé (plugin)
+
+Quatre tables, toutes rattachées à un compte et effacées avec lui :
+`health_profile` (une ligne par personne : repère d'eau, fenêtre de la journée,
+taille, poids visé, rythme, ce qu'elle partage, et pour un enfant ses suivants et ce
+qu'ils voient), `health_drink` (`at`, `ml`), `health_weighing` (`at`, `kg`,
+`waistCm`, `source`) et `health_sport_reminder` (`name`, `days` en masque, `times`,
+`sameTime`, `active`, `position`). Suppression douce, identifiants choisis par le
+client pour que l'app crée hors ligne. Rien n'est partagé tant que la personne ne l'a
+pas choisi ; le repère d'eau (homme, femme…) ne sort jamais du profil.
+
 ## Technique
 
 - **Device** — appareils et jetons de notification (FCM ou UnifiedPush).

@@ -626,6 +626,35 @@ de domaine ; sinon le réseau de la maison, en HTTP sur `MH_FICHES_PORT` (3480),
 qu'un visiteur n'ait aucun certificat à accepter. Ce port ne sert que `/f/<slug>`,
 `/assets/…` et `/api/v1/public/fiches/…` : ni connexion, ni API, ni interface du foyer.
 
+### Santé (`sante`)
+
+Boire assez, suivre son poids, des rappels de sport. **Tout est privé par défaut** :
+chacun choisit ce que le foyer voit (`shareDrinks`, `shareWeight`, `shareSport`).
+Toutes les routes demandent `VIEW` et ne touchent qu'à ses propres données, sauf
+`people` (ce que les autres partagent) et `children`. Les créations sont idempotentes
+par `id` (uuid choisi par le client) ; un `id` qui appartient à quelqu'un d'autre
+répond `409`.
+
+| Méthode | Route | Description |
+|---|---|---|
+| `GET`/`PATCH` | `/sante/profile` | Mes réglages : `waterReference` (`HOMME`, `FEMME`, `AGE`, `PERSO` ou `null`), `waterGoalMl`, `sportBoost`, `waterReminders`, `dayStart`, `dayEnd`, `reminderEvery` (minutes), `heightCm`, `targetKg`, `pace` (`DOUX`, `REGULIER`, `SANS_DATE`), `sporty`, `share*` ; en lecture aussi `age`, `minor`, `followedBy` |
+| `GET`/`POST` | `/sante/drinks` | `?from=&to=` ; `{ id?, at?, ml }` (10 à 3 000 ml) |
+| `PATCH`/`DELETE` | `/sante/drinks/:id` | |
+| `GET`/`POST` | `/sante/weighings` | `{ id?, at?, kg, waistCm?, source? }` |
+| `PATCH`/`DELETE` | `/sante/weighings/:id` | |
+| `GET`/`POST` | `/sante/reminders` | `{ id?, name, days, times, sameTime, active, position }` — `days`, un masque de 1 à 127 (lundi = bit 0) ; `times`, 7 heures `H:MM` |
+| `PATCH`/`DELETE` | `/sante/reminders/:id` | |
+| `GET` | `/sante/people` | Ceux dont je vois quelque chose : les adultes qui partagent, les enfants que je suis |
+| `GET` | `/sante/people/:id` | Ce que je peux voir de cette personne : `drinks { list, goals, dayStart, dayEnd }`, `weight { weighings, heightCm, targetKg, sporty }`, `sport` — chaque partie `null` si elle ne la partage pas ; l'objectif d'eau est calculé ici, le repère choisi ne sort jamais |
+| `GET` | `/sante/children` | Les moins de 18 ans que je peux régler (`MANAGE_MEMBERS`, ou parce que je les suis) |
+| `PUT` | `/sante/children/:id` | `{ followers?, drinks?, sport?, weight? }` — `followers`, des adultes seulement |
+
+**Moins de 18 ans** (d'après la date de naissance) : ni objectif de poids ni IMC
+(`targetKg` refusé), le poids ne se suit que si un adulte qui le suit l'active, et
+ce que voient ses suivants est la courbe, sans taille ni objectif. **Poids visé** :
+refusé sous un IMC de 18,5 (`400`). Les calculs (objectif du jour, rythme attendu,
+IMC) sont les mêmes au serveur, au site et dans l'app : `src/sante/calculs.ts`.
+
 ## Activité et contributions
 
 | Méthode | Route | Droit | Description |

@@ -110,6 +110,20 @@ douchette dans « Lire un code-barres », ouvre la sortie de l'article. « Décl
 sortie » retire d'un coup ce qu'on a pris, dans un ou plusieurs tableaux, et prévient de ce
 qui passera sous le minimum. La poubelle rouge demande confirmation.
 
+
+**Santé** (plugin) ajoute la page Santé et les tuiles « Boire » et « Sport aujourd'hui »
+de l'accueil. Trois onglets : **Boire** (bu sur l'objectif du jour, une jauge avec le
+trait de ce qu'on prévoyait à cette heure-ci, Verre, Tasse, Bouteille, Autre, la liste
+du jour et les 7 derniers jours), **Poids** (moyenne de la semaine, courbe lissée sur
+4 pesées avec la ligne de l'objectif, IMC et tour de taille, « Me peser ») et **Sport**
+(des rappels : nom, jours, une heure commune ou une par jour — pas de programme ni de
+score). L'œil ouvre « Qui voit quoi » : tout est privé au départ, chacun montre au
+foyer ce qu'il veut, et ceux qui suivent un enfant règlent ce qu'ils voient. La roue
+règle l'objectif d'eau (repères EFSA homme 2 L, femme 1,6 L, selon l'âge, ou le sien ;
++ 0,5 L les jours de sport) et l'objectif de poids (jamais sous un IMC de 18,5, aucun
+pour les moins de 18 ans). Les puces du haut montrent, en lecture seule, ce que les
+autres partagent.
+
 Ce qu'elle ne fait **pas** : notifications push, mode hors-ligne, scan par l'appareil photo.
 Ce sont des choses de téléphone, et prétendre les faire au navigateur donnerait une
 version dégradée de l'app.

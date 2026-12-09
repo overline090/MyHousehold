@@ -14,6 +14,7 @@
   import AVenir from './app/AVenir.svelte';
   import Stock from './app/stock/Stock.svelte';
   import Fiches from './app/fiches/Fiches.svelte';
+  import Sante from './app/sante/Sante.svelte';
   import APropos from './app/APropos.svelte';
   import { ApiError, setupApi } from './lib/api';
   import { appliquerApparence, chargerPreferences, preferences } from './lib/preferences.svelte';
@@ -96,6 +97,8 @@
       <Preferences />
     {:else if route.chemin.startsWith('/stock') && pluginActif('stock')}
       <Stock />
+    {:else if route.chemin.startsWith('/sante') && pluginActif('sante')}
+      <Sante />
     {:else if route.chemin.startsWith('/fiches') && pluginActif('fiches') && aLeDroit('MANAGE_TASKS')}
       <Fiches />
     {:else if route.chemin.startsWith('/administration')}

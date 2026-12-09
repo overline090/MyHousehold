@@ -177,6 +177,10 @@ model User {
   activities           ActivityLog[]
   createdInvites       Invite[]
   stockMovements       StockMovement[]
+  healthProfile        HealthProfile?
+  healthDrinks         HealthDrink[]
+  healthWeighings      HealthWeighing[]
+  healthReminders      HealthSportReminder[]
 
   @@index([statusId])
   @@map("user")
@@ -899,4 +903,105 @@ model Fiche {
 
   @@index([householdId])
   @@map("fiche")
+}
+
+/// Plugin Santé : les réglages de chacun. **Rien n'est partagé par
+/// défaut** : boire, poids et rappels de sport restent à la personne tant
+/// qu'elle n'a pas choisi « Le foyer ». Le repère (homme, femme, âge) ne
+/// sort jamais de son profil.
+model HealthProfile {
+  userId         String   @id @db.Uuid
+  /// HOMME | FEMME | AGE | PERSO. Null : pas encore choisi.
+  waterReference String?
+  /// L'objectif choisi, en ml, quand le repère est PERSO.
+  waterGoalMl    Int?
+  /// + 0,5 L les jours où un rappel de sport est prévu.
+  sportBoost     Boolean  @default(true)
+  /// Rappels de boire, seulement en retard sur le rythme de la journée.
+  waterReminders Boolean  @default(false)
+  /// La journée, en minutes depuis minuit : 8 h – 21 h par défaut.
+  dayStart       Int      @default(480) @db.SmallInt
+  dayEnd         Int      @default(1260) @db.SmallInt
+  /// Au plus souvent, en minutes.
+  reminderEvery  Int      @default(90) @db.SmallInt
+  /// La taille, pour l'IMC.
+  heightCm       Int?     @db.SmallInt
+  targetKg       Float?
+  /// DOUX (0,25 kg/sem.) | REGULIER (0,5 kg/sem.) | SANS_DATE
+  pace           String   @default("DOUX")
+  /// Déclaré, jamais déduit : l'IMC ne distingue pas le muscle de la graisse.
+  sporty         Boolean  @default(false)
+  shareDrinks    Boolean  @default(false)
+  shareWeight    Boolean  @default(false)
+  shareSport     Boolean  @default(false)
+  /// Pour un enfant (moins de 18 ans) : les adultes qui le suivent, et ce
+  /// qu'ils voient. Réglé par un adulte qui gère les membres, ou qui suit déjà l'enfant.
+  followers      String[] @default([]) @db.Uuid
+  childDrinks    Boolean  @default(false)
+  childSport     Boolean  @default(false)
+  /// La courbe seulement : ni IMC ni objectif avant 18 ans.
+  childWeight    Boolean  @default(false)
+  updatedAt      DateTime @updatedAt @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("health_profile")
+}
+
+/// Ce qu'une personne a bu : un verre, une tasse, une bouteille.
+model HealthDrink {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  at        DateTime  @db.Timestamptz
+  ml        Int
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  updatedAt DateTime  @updatedAt @db.Timestamptz
+  deletedAt DateTime? @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, at])
+  @@map("health_drink")
+}
+
+/// Une pesée, avec le tour de taille si on l'a mesuré.
+model HealthWeighing {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  at        DateTime  @db.Timestamptz
+  kg        Float
+  waistCm   Float?
+  /// MANUEL | HEALTH_CONNECT (une balance, une autre app)
+  source    String    @default("MANUEL")
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  updatedAt DateTime  @updatedAt @db.Timestamptz
+  deletedAt DateTime? @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, at])
+  @@map("health_weighing")
+}
+
+/// Un rappel de sport : un nom, des jours, une heure (la même chaque
+/// jour ou une par jour). Pas de programme, pas d'exercice, pas de score.
+model HealthSportReminder {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  name      String
+  /// Lundi = 1, mardi = 2, mercredi = 4 … dimanche = 64.
+  days      Int       @db.SmallInt
+  /// Sept heures « H:MM », du lundi au dimanche ; identiques si « la même chaque jour ».
+  times     String[]
+  sameTime  Boolean   @default(true)
+  active    Boolean   @default(true)
+  position  Int       @default(0)
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  updatedAt DateTime  @updatedAt @db.Timestamptz
+  deletedAt DateTime? @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("health_sport_reminder")
 }

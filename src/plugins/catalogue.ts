@@ -26,4 +26,11 @@ export const CATALOGUE: Plugin[] = [
       'De petites pages qui s’ouvrent en scannant un QR code : la pharmacie (scanner une boîte, chercher par symptôme), le Wi-Fi des invités, les consignes pour la baby-sitter.',
     apporte: ['Page'],
   },
+  {
+    id: 'sante',
+    nom: 'Santé',
+    description:
+      'Boire assez (objectif, rappel seulement en retard), suivre son poids (courbe, IMC, objectif) et des rappels de sport. Tout reste privé par défaut ; chacun choisit ce que le foyer voit.',
+    apporte: ['Page', 'Tuile'],
+  },
 ];
