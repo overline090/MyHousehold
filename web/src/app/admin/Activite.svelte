@@ -54,7 +54,7 @@
   });
 
   function sorte(verbe: string): Filtre {
-    if (verbe.startsWith('TASK') || verbe.startsWith('BACKGROUND')) return 'taches';
+    if (verbe.startsWith('TASK') || verbe.startsWith('BACKGROUND') || verbe.startsWith('LONG_TASK')) return 'taches';
     if (verbe.startsWith('APPOINTMENT')) return 'rdv';
     if (verbe.startsWith('STOCK')) return 'stock';
     return 'membres';

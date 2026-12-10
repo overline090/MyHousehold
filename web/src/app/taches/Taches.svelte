@@ -10,6 +10,7 @@
   import FicheLecture from './FicheLecture.svelte';
   import FicheTache from './FicheTache.svelte';
   import NouveauGroupe from './NouveauGroupe.svelte';
+  import { etatLongue, jourCourt, maSaisieDuJour } from './longues';
   import { decaler, ecartEnJours, prochaineFoisEnClair, prochainesFois, repetitionEnClair } from './regles';
 
   /** Toutes les tâches du foyer, rangées par groupe, avec leur règle en clair. */
@@ -28,6 +29,11 @@
   /** La tâche ouverte pour la lire et la valider. */
   let ouverte = $state<string | null>(null);
   let nouveauGroupe = $state(false);
+  /** Le groupe ouvert pour le modifier ou le supprimer. */
+  let groupeEdite = $state<{ id: string; name: string; color: string; icon?: string | null } | null>(null);
+  /** Les tâches longues terminées, repliées en bas de la liste. */
+  let voirTerminees = $state(false);
+  const moi = $derived(session.utilisateur?.id);
 
   async function charger() {
     try {
@@ -57,32 +63,45 @@
     ['SCHEDULED', 'Récurrentes'],
     ['BACKGROUND', 'De fond'],
     ['ONE_OFF', 'Ponctuelles'],
+    ['LONG', 'Longues'],
   ];
+
+  const terminee = (t: Tache) => t.kind === 'LONG' && !!t.finishedAt;
 
   const visibles = $derived.by(() => {
     if (!donnees) return [];
     const mot = recherche.trim().toLocaleLowerCase('fr');
     return donnees.taches.filter(
       (t) =>
+        !terminee(t) &&
         (filtre === 'TOUT' || t.kind === filtre) &&
         (!groupeChoisi || (t.group?.id ?? 'aucun') === groupeChoisi) &&
         (!mot || t.title.toLocaleLowerCase('fr').includes(mot)),
     );
   });
 
+  const terminees = $derived(
+    (donnees?.taches ?? []).filter(
+      (t) =>
+        terminee(t) &&
+        (filtre === 'TOUT' || filtre === 'LONG') &&
+        (!recherche.trim() || t.title.toLocaleLowerCase('fr').includes(recherche.trim().toLocaleLowerCase('fr'))),
+    ),
+  );
+
   /** Par groupe, dans l'ordre des groupes du foyer ; les tâches sans groupe à la fin. */
   const parGroupe = $derived.by(() => {
     if (!donnees) return [];
     const sections = donnees.groupes
-      .map((g) => ({ cle: g.id, nom: g.name, couleur: g.color, icone: g.icon ?? null, taches: visibles.filter((t) => t.group?.id === g.id) }))
+      .map((g) => ({ cle: g.id, groupe: g as typeof g | null, nom: g.name, couleur: g.color, icone: g.icon ?? null, taches: visibles.filter((t) => t.group?.id === g.id) }))
       .filter((s) => s.taches.length > 0);
     const sans = visibles.filter((t) => !t.group);
-    if (sans.length) sections.push({ cle: 'aucun', nom: 'Sans groupe', couleur: '#c9d3d0', icone: null, taches: sans });
+    if (sans.length) sections.push({ cle: 'aucun', groupe: null, nom: 'Sans groupe', couleur: '#c9d3d0', icone: null, taches: sans });
     return sections;
   });
 
   function compte(sorte: Sorte | 'TOUT'): number {
-    return donnees ? donnees.taches.filter((t) => sorte === 'TOUT' || t.kind === sorte).length : 0;
+    return donnees ? donnees.taches.filter((t) => !terminee(t) && (sorte === 'TOUT' || t.kind === sorte)).length : 0;
   }
 
   function quand(t: Tache): string {
@@ -91,16 +110,24 @@
         return repetitionEnClair(t.recurrence, t.dueTime);
       case 'BACKGROUND':
         return t.maxIntervalSeconds ? `À refaire dans les ${joursEnClair(t.maxIntervalSeconds)}` : 'Compte le temps écoulé';
+      case 'LONG':
+        return t.dueDate ? `Avant le ${jourCourt(t.dueDate, aujourdHui)}` : 'Sans date limite';
       case 'ONE_OFF':
         return t.dueDate ? `Avant le ${new Date(`${t.dueDate}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}` : 'Sans date limite';
     }
   }
 
   /** La prochaine fois, et si elle est déjà passée. */
-  function prochaine(t: Tache): { texte: string; retard: boolean; faite?: boolean } {
+  function prochaine(t: Tache): { texte: string; retard: boolean; faite?: boolean; ton?: string } {
     if (!t.isActive) return { texte: 'En pause', retard: false };
+    if (t.kind === 'LONG') {
+      const etat = etatLongue(t, aujourdHui, fuseau);
+      if (maSaisieDuJour(t, moi, fuseau, aujourdHui)) return { texte: 'Fait aujourd’hui', retard: false, faite: true };
+      return { texte: etat.texte, retard: etat.ton === 'rouge', ton: etat.ton };
+    }
     if (t.kind === 'BACKGROUND') {
-      if (!t.lastDoneAt) return { texte: 'Jamais faite', retard: false };
+      if (t.state === 'NOT_STARTED') return { texte: `Commence le ${jourCourt(t.startsOn ?? aujourdHui, aujourdHui)}`, retard: false, ton: 'gris' };
+      if (!t.lastDoneAt && !t.nextDueAt) return { texte: 'Jamais faite', retard: false };
       if (!t.nextDueAt) return { texte: '—', retard: false };
       const jour = jourDans(fuseau, new Date(t.nextDueAt));
       return { texte: prochaineFoisEnClair(jour, aujourdHui), retard: jour < aujourdHui };
@@ -124,7 +151,8 @@
   /** Cocher depuis la liste : l'échéance due aujourd'hui ou en retard, ou « c'est fait » pour une tâche de fond. */
   function cochable(t: Tache): boolean {
     if (!peutCocher || !t.isActive) return false;
-    if (t.kind === 'BACKGROUND') return true;
+    if (t.state === 'NOT_STARTED' || t.state === 'FINISHED') return false;
+    if (t.kind === 'BACKGROUND' || t.kind === 'LONG') return true;
     if (donnees?.faitesAujourdHui.has(t.id)) return true;
     const e = donnees?.prochaines.get(t.id);
     return !!e?.scheduledFor && ecartEnJours(aujourdHui, e.scheduledFor) <= 0;
@@ -132,7 +160,12 @@
 
   async function cocher(t: Tache) {
     try {
-      if (t.kind === 'BACKGROUND') {
+      if (t.kind === 'LONG') {
+        // « Fait aujourd'hui », une fois par jour ; un nouvel appui l'annule.
+        const mienne = maSaisieDuJour(t, moi, fuseau, aujourdHui);
+        if (mienne) await api(`/tasks/${t.id}/done/${mienne.id}`, { method: 'DELETE' });
+        else await api(`/tasks/${t.id}/done`, { method: 'POST', body: '{}' });
+      } else if (t.kind === 'BACKGROUND') {
         await api(`/tasks/${t.id}/done`, { method: 'POST', body: '{}' });
       } else {
         const e = donnees?.prochaines.get(t.id);
@@ -190,11 +223,33 @@
     </p>
   {/if}
   {#each parGroupe as section (section.cle)}
-    <div class="titre-groupe"><PastilleGroupe color={section.couleur} icon={section.icone} taille={20} />{section.nom}</div>
+    <div class="titre-groupe">
+      <PastilleGroupe color={section.couleur} icon={section.icone} taille={20} />{section.nom}
+      {#if peutGerer && section.groupe}
+        <button class="modifier-groupe" aria-label={`Modifier le groupe ${section.nom}`} title="Modifier le groupe" onclick={() => (groupeEdite = section.groupe)}>
+          <Icone nom="crayon" taille={14} />
+        </button>
+      {/if}
+    </div>
     {#each section.taches as t (t.id)}
+      {@render ligne(t)}
+    {/each}
+  {/each}
+  {#if terminees.length}
+    <button class="titre-groupe repli" aria-expanded={voirTerminees} onclick={() => (voirTerminees = !voirTerminees)}>
+      Terminées · {terminees.length}
+      <span class="muet">{voirTerminees ? 'Replier' : 'Voir'}</span>
+    </button>
+    {#if voirTerminees}
+      {#each terminees as t (t.id)}{@render ligne(t)}{/each}
+    {/if}
+  {/if}
+</div>
+
+{#snippet ligne(t: Tache)}
       {@const p = priorite(t.priority)}
       {@const suite = prochaine(t)}
-      <div class="rang" role="row" class:pause={!t.isActive}>
+      <div class="rang" role="row" class:pause={!t.isActive || t.state === 'NOT_STARTED' || terminee(t)}>
         <div class="c-nom" role="cell">
           <button
             class="case"
@@ -208,10 +263,11 @@
             <b>{t.title}</b>
             {#if t.kind === 'BACKGROUND'}<span class="etiquette fond">De fond</span>{/if}
             {#if t.kind === 'ONE_OFF'}<span class="etiquette neutre">Ponctuelle</span>{/if}
+            {#if t.kind === 'LONG'}<span class="etiquette longue">Longue</span>{/if}
           </button>
         </div>
         <div class="c-quand" role="cell">{quand(t)}</div>
-        <div class="c-prochaine" role="cell" class:alerte={suite.retard} class:faite={suite.faite}>{suite.texte}</div>
+        <div class="c-prochaine" role="cell" class:alerte={suite.retard} class:orange={suite.ton === 'orange'} class:rouge={suite.ton === 'rouge'} class:faite={suite.faite}>{suite.texte}</div>
         <div class="c-qui" role="cell">
           {#if t.assignmentMode === 'ANYONE' || t.assignees.length === 0}
             <span class="muet">Quiconque</span>
@@ -225,9 +281,7 @@
         </div>
         <div class="c-prio" role="cell">{#if p}<span class="etiquette {p.classe}">{p.libelle}</span>{/if}</div>
       </div>
-    {/each}
-  {/each}
-</div>
+{/snippet}
 
 {#if ouverte && donnees}
   <FicheLecture
@@ -251,6 +305,21 @@
     onFermer={() => (fiche = null)}
     onEnregistree={() => {
       fiche = null;
+      signalerUnChangement();
+    }}
+  />
+{/if}
+
+{#if groupeEdite}
+  <NouveauGroupe
+    groupe={groupeEdite}
+    onFermer={() => (groupeEdite = null)}
+    onCree={() => {
+      groupeEdite = null;
+      signalerUnChangement();
+    }}
+    onSupprime={() => {
+      groupeEdite = null;
       signalerUnChangement();
     }}
   />
@@ -480,6 +549,47 @@
     color: var(--gris);
     background: var(--surface-douce);
     border: 1px solid var(--trait);
+  }
+
+  .etiquette.longue {
+    color: var(--accent);
+    background: var(--surface-douce);
+    border: 1px solid var(--trait);
+  }
+
+  .orange {
+    color: var(--alerte);
+    font-weight: 600;
+  }
+
+  .rouge {
+    color: var(--rouge);
+    font-weight: 600;
+  }
+
+  .modifier-groupe {
+    border: none;
+    background: transparent;
+    min-height: 0;
+    padding: 2px 4px;
+    color: var(--gris);
+    opacity: 0.7;
+  }
+
+  .modifier-groupe:hover {
+    opacity: 1;
+    color: var(--accent);
+  }
+
+  button.titre-groupe.repli {
+    width: 100%;
+    border: none;
+    border-top: 1px solid var(--trait);
+    border-radius: 0;
+    background: transparent;
+    min-height: 0;
+    justify-content: flex-start;
+    text-align: left;
   }
 
   .etiquette.fond {

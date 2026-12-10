@@ -5,6 +5,7 @@
   import Icone from '../../lib/Icone.svelte';
   import { aLeDroit, api, session } from '../../lib/session.svelte';
   import { heureEnClair, jourDans, joursEnClair, priorite, type Membre } from '../accueil/donnees';
+  import BlocLongue from './BlocLongue.svelte';
   import DetailsRiches from './DetailsRiches.svelte';
   import type { Tache } from './donnees';
   import { dateEnClair, ecartEnJours, heureCourte, repetitionEnClair } from './regles';
@@ -40,6 +41,8 @@
     assigneeId?: string | null;
     completedBy?: Personne | null;
     late?: boolean;
+    note?: string | null;
+    day?: string | null;
   }
   type Detail = Tache & { upcoming?: Fois[]; history?: Fois[] };
 
@@ -99,6 +102,13 @@
   const etat = $derived.by(() => {
     if (!t) return null;
     if (!t.isActive) return { texte: 'En pause', classe: 'neutre', actions: false as const };
+    if (t.kind === 'BACKGROUND' && t.state === 'NOT_STARTED') {
+      return {
+        texte: `Commence ${dateEnClair(t.startsOn ?? aujourdHui, aujourdHui).toLowerCase()}`,
+        classe: 'neutre',
+        actions: false as const,
+      };
+    }
     if (t.kind === 'BACKGROUND') {
       const jours = t.elapsedSeconds != null ? joursEnClair(t.elapsedSeconds) : null;
       const texte = !t.lastDoneAt ? 'Jamais faite' : jours === "aujourd'hui" ? 'Faite aujourd’hui' : `Faite il y a ${jours}`;
@@ -222,7 +232,9 @@
         <span class="muet">
           {t.kind === 'SCHEDULED'
             ? repetitionEnClair(t.recurrence, t.dueTime)
-            : t.kind === 'BACKGROUND'
+            : t.kind === 'LONG'
+              ? `Tâche longue${t.dueDate ? ` · avant le ${dateEnClair(t.dueDate, aujourdHui).toLowerCase()}` : ' · sans date limite'}`
+              : t.kind === 'BACKGROUND'
               ? t.maxIntervalSeconds
                 ? `À refaire dans les ${joursEnClair(t.maxIntervalSeconds)}`
                 : 'Compte le temps écoulé'
@@ -233,7 +245,9 @@
         </span>
       </div>
 
-      {#if etat}
+      {#if t.kind === 'LONG'}
+        <BlocLongue tache={t as never} {aujourdHui} {fuseau} onChange={(n) => (t = n as Detail)} />
+      {:else if etat}
         <div class="etat-boite" class:active={etat.actions === 'due' || etat.actions === 'fond'}>
           <div class="ligne-etat">
             <span class="etat {etat.classe}">{etat.texte}</span>
@@ -263,7 +277,7 @@
         </div>
       {/if}
 
-      {#if t.history?.length}
+      {#if t.history?.length && t.kind !== 'LONG'}
         <div class="champ">
           <span>Les dernières fois</span>
           <div class="historique">
@@ -290,7 +304,7 @@
         </div>
       {/if}
 
-      {#if t.kind !== 'BACKGROUND' && (t.upcoming ?? []).filter((o) => o.scheduledFor && o.scheduledFor > aujourdHui).length}
+      {#if t.kind !== 'BACKGROUND' && t.kind !== 'LONG' && (t.upcoming ?? []).filter((o) => o.scheduledFor && o.scheduledFor > aujourdHui).length}
         <div class="champ">
           <span>Les prochaines fois</span>
           <p class="muet">

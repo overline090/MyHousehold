@@ -2,7 +2,7 @@ import { api } from '../../lib/session.svelte';
 import type { Membre } from '../accueil/donnees';
 import type { Repetition } from './regles';
 
-export type Sorte = 'SCHEDULED' | 'BACKGROUND' | 'ONE_OFF';
+export type Sorte = 'SCHEDULED' | 'BACKGROUND' | 'ONE_OFF' | 'LONG';
 export type ModeQui = 'ANYONE' | 'FIXED' | 'ROTATION';
 
 export interface Groupe {
@@ -35,8 +35,25 @@ export interface Tache {
   group: Groupe | null;
   lastDoneAt?: string | null;
   elapsedSeconds?: number | null;
-  state?: 'NEVER_DONE' | 'OK' | 'DUE_SOON' | 'OVERDUE';
+  /** De fond : NEVER_DONE, NOT_STARTED, OK, DUE_SOON, OVERDUE. Longue : NOT_STARTED, IN_PROGRESS, DUE_SOON, OVERDUE, FINISHED. */
+  state?: 'NEVER_DONE' | 'NOT_STARTED' | 'OK' | 'IN_PROGRESS' | 'DUE_SOON' | 'OVERDUE' | 'FINISHED';
   nextDueAt?: string | null;
+  /** Longue : quand elle a été terminée. */
+  finishedAt?: string | null;
+  /** Longue : jours avant la date limite, négatif en retard. */
+  daysLeft?: number | null;
+  workedDays?: number;
+  firstWorkedOn?: string | null;
+  lastWorkedOn?: string | null;
+  /** De fond et longue : les dernières saisies. */
+  recentDone?: Saisie[];
+}
+
+export interface Saisie {
+  id: string;
+  completedAt: string | null;
+  note: string | null;
+  completedById: string | null;
 }
 
 export interface Echeance {

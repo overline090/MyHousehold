@@ -6,7 +6,7 @@ export interface Occurrence {
   id: string;
   taskId: string;
   title: string;
-  kind: 'SCHEDULED' | 'BACKGROUND' | 'ONE_OFF';
+  kind: 'SCHEDULED' | 'BACKGROUND' | 'ONE_OFF' | 'LONG';
   priority: number;
   group: { id: string; name: string; color: string; icon?: string | null } | null;
   scheduledFor: string | null;
@@ -25,6 +25,21 @@ export interface TacheDeFond {
   lastDoneAt: string | null;
   elapsedSeconds: number | null;
   state: 'NEVER_DONE' | 'OK' | 'DUE_SOON' | 'OVERDUE';
+}
+
+/** Une tâche longue en cours : un chantier de plusieurs jours. */
+export interface TacheLongue {
+  id: string;
+  title: string;
+  priority: number;
+  group: { id: string; name: string; color: string; icon?: string | null } | null;
+  dueDate: string | null;
+  startsOn: string | null;
+  finishedAt: string | null;
+  state: 'NOT_STARTED' | 'IN_PROGRESS' | 'DUE_SOON' | 'OVERDUE' | 'FINISHED';
+  daysLeft: number | null;
+  workedDays: number;
+  recentDone: { id: string; completedAt: string | null; note: string | null; completedById: string | null }[];
 }
 
 /** Une occurrence de rendez-vous : un rendez-vous qui se répète en donne plusieurs. */
@@ -52,6 +67,10 @@ export interface Accueil {
   mesTaches: Occurrence[];
   autres: Occurrence[];
   aSurveiller: TacheDeFond[];
+  /** Les tâches longues commencées et pas terminées, la plus pressée d'abord. */
+  enCours: TacheLongue[];
+  /** Les tâches récurrentes du jour, quand l'accueil ne les montre pas. */
+  recurrentesMasquees: number;
   rendezVous: RendezVous[];
   membres: Map<string, Membre>;
 }
@@ -69,16 +88,17 @@ function decaler(jour: string, jours: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export async function chargerAccueil(fuseau: string, moi: string): Promise<Accueil> {
+export async function chargerAccueil(fuseau: string, moi: string, avecRecurrentes = true): Promise<Accueil> {
   const aujourdHui = jourDans(fuseau);
   const maintenant = new Date();
   const dansUneSemaine = new Date(maintenant.getTime() + 7 * 86_400_000);
 
-  const [occurrences, deFond, rendezVous, membres] = await Promise.all([
+  const [occurrences, deFond, longues, rendezVous, membres] = await Promise.all([
     api<{ data: Occurrence[] }>(
       `/occurrences?from=${decaler(aujourdHui, -JOURS_DE_RETARD)}&to=${aujourdHui}&limit=200`,
     ),
     api<TacheDeFond[]>('/tasks?kind=BACKGROUND'),
+    api<TacheLongue[]>('/tasks?kind=LONG'),
     api<RendezVous[]>(
       `/appointments?from=${encodeURIComponent(new Date(`${aujourdHui}T00:00:00`).toISOString())}&to=${encodeURIComponent(dansUneSemaine.toISOString())}`,
     ),
@@ -87,7 +107,11 @@ export async function chargerAccueil(fuseau: string, moi: string): Promise<Accue
 
   const pourMoi = (o: Occurrence) => o.assignee === null || o.assignee.id === moi;
   const parPriorite = <T extends { priority: number }>(a: T, b: T) => b.priority - a.priority;
-  const liste = occurrences.data;
+  // Masquées, les récurrentes quittent l'accueil — en retard compris —
+  // mais pas Tâches, et leurs rappels sonnent toujours.
+  const recurrente = (o: Occurrence) => o.kind === 'SCHEDULED';
+  const liste = avecRecurrentes ? occurrences.data : occurrences.data.filter((o) => !recurrente(o));
+  const urgence = { OVERDUE: 0, DUE_SOON: 1, IN_PROGRESS: 2 } as Record<string, number>;
 
   return {
     aujourdHui,
@@ -98,6 +122,12 @@ export async function chargerAccueil(fuseau: string, moi: string): Promise<Accue
     mesTaches: liste.filter((o) => o.scheduledFor === aujourdHui && o.status !== 'SKIPPED' && pourMoi(o)).sort(parPriorite),
     autres: liste.filter((o) => o.scheduledFor === aujourdHui && o.status === 'PENDING' && !pourMoi(o)),
     aSurveiller: deFond.filter((t) => t.state === 'DUE_SOON'),
+    enCours: longues
+      .filter((t) => t.state in urgence)
+      .sort((a, b) => urgence[a.state] - urgence[b.state] || (a.daysLeft ?? 1e9) - (b.daysLeft ?? 1e9) || b.priority - a.priority),
+    recurrentesMasquees: avecRecurrentes
+      ? 0
+      : occurrences.data.filter((o) => recurrente(o) && o.scheduledFor === aujourdHui && o.status !== 'SKIPPED' && pourMoi(o)).length,
     rendezVous: rendezVous.sort((a, b) => a.startAt.localeCompare(b.startAt)),
     membres: new Map(membres.map((m) => [m.id, m])),
   };

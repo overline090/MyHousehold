@@ -42,6 +42,7 @@
     ['SCHEDULED', 'Récurrente'],
     ['BACKGROUND', 'De fond'],
     ['ONE_OFF', 'Ponctuelle'],
+    ['LONG', 'Longue'],
   ];
   const PRIORITES: [number, string][] = [
     [3, 'Urgente'],
@@ -76,6 +77,8 @@
   let premier = $state(depart?.startsOn ?? (depart ? depart.createdAt.slice(0, 10) : ceJour));
   let delaiJours = $state<number | null>(depart?.maxIntervalSeconds ? Math.round(depart.maxIntervalSeconds / 86_400) : 14);
   let dateLimite = $state(depart?.dueDate ?? '');
+  /** De fond et longue : le jour où elle commence ; vide, tout de suite. */
+  let commence = $state(depart && depart.kind !== 'SCHEDULED' ? (depart.startsOn ?? '') : '');
   let groupe = $state(depart?.group?.id ?? '');
   let prio = $state(depart?.priority ?? 0);
   let mode = $state<ModeQui>(depart?.assignmentMode ?? 'ANYONE');
@@ -150,6 +153,9 @@
     if (sorte === 'BACKGROUND' && delaiJours !== null && (!Number.isInteger(delaiJours) || delaiJours < 1)) {
       return 'Le délai se compte en jours entiers, au moins 1.';
     }
+    if (sorte === 'LONG' && commence && dateLimite && dateLimite < commence) {
+      return 'La date limite précède la date de début.';
+    }
     if (mode === 'FIXED' && qui.length !== 1) return 'Choisissez la personne.';
     if (mode === 'ROTATION' && qui.length < 2) return 'Un tour de rôle se fait à deux au moins.';
     return null;
@@ -175,6 +181,10 @@
       corps.startsOn = premier;
     } else if (sorte === 'BACKGROUND') {
       corps.maxIntervalSeconds = delaiJours ? delaiJours * 86_400 : null;
+      corps.startsOn = commence || null;
+    } else if (sorte === 'LONG') {
+      corps.dueDate = dateLimite || null;
+      corps.startsOn = commence || null;
     } else {
       corps.dueDate = dateLimite || null;
     }
@@ -203,6 +213,18 @@
     }
   }
 </script>
+
+{#snippet champCommence(aide: string)}
+  <div class="champ">
+    <span>Commence le</span>
+    <div class="segment" role="group" aria-label="Commence le">
+      <button type="button" class:actif={!commence} onclick={() => (commence = '')}>Tout de suite</button>
+      <button type="button" class:actif={!!commence} onclick={() => (commence ||= ceJour)}>Le…</button>
+    </div>
+    {#if commence}<input type="date" bind:value={commence} aria-label="Jour de début" />{/if}
+    <p class="muet aide">{aide}</p>
+  </div>
+{/snippet}
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onFermer()} />
 
@@ -331,7 +353,17 @@
             : 'Le temps repart de zéro chaque fois qu’on la déclare faite.'}
         </p>
       </div>
+      {@render champCommence(
+        commence
+          ? 'Avant ce jour, elle attend. Jamais faite, son délai compte à partir de ce jour.'
+          : 'Elle compte dès maintenant.',
+      )}
     {:else}
+      {#if sorte === 'LONG'}
+        {@render champCommence(
+          commence ? 'Avant ce jour, elle attend, grisée.' : 'On peut y travailler dès aujourd’hui.',
+        )}
+      {/if}
       <label class="champ">
         Date limite
         <div class="ligne-saisie">
@@ -342,6 +374,12 @@
             <span class="muet">sans date limite</span>
           {/if}
         </div>
+        {#if sorte === 'LONG'}
+          <span class="muet aide">
+            Chaque jour, on note qu’on y a travaillé ; on la déclare terminée quand elle l’est. Orange une semaine avant
+            la date limite, rouge après.
+          </span>
+        {/if}
       </label>
     {/if}
 

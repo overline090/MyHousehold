@@ -76,4 +76,13 @@ export class PreferencesDto {
   @IsOptional()
   @IsIn(['auto', 'clair', 'sombre'])
   apparence?: 'auto' | 'clair' | 'sombre';
+
+  @ApiPropertyOptional({
+    description:
+      'Les tâches récurrentes sur l’accueil. Faux : elles restent dans Tâches et leurs rappels sonnent, l’accueil ne les montre plus.',
+    default: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  recurrentesAccueil?: boolean;
 }

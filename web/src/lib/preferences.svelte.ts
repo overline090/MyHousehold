@@ -17,6 +17,8 @@ export interface Preferences {
   navigationRepliee?: boolean;
   pageOuverture?: 'accueil' | 'taches' | 'agenda';
   apparence?: 'auto' | 'clair' | 'sombre';
+  /** Les tâches récurrentes sur l'accueil ; absent, oui. */
+  recurrentesAccueil?: boolean;
 }
 
 /** Les préférences du compte : elles le suivent d'un appareil à l'autre. */

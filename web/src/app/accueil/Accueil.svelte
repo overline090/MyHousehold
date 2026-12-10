@@ -23,6 +23,8 @@
     type VueDeQuelquun,
   } from '../../lib/sante';
   import FicheLecture from '../taches/FicheLecture.svelte';
+  import { etatLongue, maSaisieDuJour } from '../taches/longues';
+  import type { Tache } from '../taches/donnees';
   import {
     chargerAccueil,
     heureEnClair,
@@ -34,6 +36,7 @@
     type Accueil,
     type Occurrence,
     type TacheDeFond,
+    type TacheLongue,
   } from './donnees';
 
   /** Les tuiles que l'accueil sait afficher, et la disposition de départ. */
@@ -43,6 +46,7 @@
     'mes-taches': 'Mes tâches du jour',
     'rendez-vous': 'Rendez-vous de la semaine',
     'a-surveiller': 'À surveiller',
+    'en-cours': 'En cours',
     autres: 'À faire par les autres',
   };
   /** Les tuiles des plugins n'existent que si le plugin est activé. */
@@ -57,6 +61,7 @@
     { id: 'mes-taches', colonnes: 6 },
     { id: 'rendez-vous', colonnes: 6 },
     { id: 'a-surveiller', colonnes: 6 },
+    { id: 'en-cours', colonnes: 6 },
     { id: 'autres', colonnes: 6 },
   ];
   /** Boire et le sport du jour s'ajoutent à l'accueil de qui ne l'a pas encore personnalisé. */
@@ -106,7 +111,7 @@
       const stock = pluginActif('stock') && aLeDroit('VIEW');
       const avecSante = pluginActif('sante');
       [donnees, aRacheter, sante] = await Promise.all([
-        chargerAccueil(fuseau, session.utilisateur.id),
+        chargerAccueil(fuseau, session.utilisateur.id, preferences.valeurs.recurrentesAccueil ?? true),
         stock ? api<Article[]>('/stock/to-buy').catch(() => []) : Promise.resolve([]),
         avecSante ? chargerVue(session.utilisateur.id).catch(() => null) : Promise.resolve(null),
       ]);
@@ -264,6 +269,16 @@
     void charger();
   }
 
+  /** « Fait aujourd'hui » sur une tâche longue ; un nouvel appui l'annule. */
+  async function avancer(t: TacheLongue) {
+    const mienne = maSaisieDuJour(t as unknown as Tache, session.utilisateur?.id, fuseau, donnees!.aujourdHui);
+    await (mienne
+      ? api(`/tasks/${t.id}/done/${mienne.id}`, { method: 'DELETE' })
+      : api(`/tasks/${t.id}/done`, { method: 'POST', body: '{}' })
+    ).catch(() => {});
+    void charger();
+  }
+
   function contenu(id: string): number {
     if (!donnees) return 0;
     switch (id) {
@@ -277,6 +292,8 @@
         return donnees.aSurveiller.length;
       case 'autres':
         return donnees.autres.length;
+      case 'en-cours':
+        return donnees.enCours.length;
       case 'a-racheter':
         return aRacheter.length;
       case 'boire':
@@ -373,7 +390,31 @@
     </div>
   {:else if id === 'mes-taches'}
     {#each donnees.mesTaches as o (o.id)}{@render ligneOccurrence(o, false)}{/each}
-    {#if contenu(id) === 0}<p class="muet">Rien pour vous aujourd’hui.</p>{/if}
+    {#if donnees.recurrentesMasquees}
+      <p class="muet masquees">
+        {donnees.recurrentesMasquees}
+        {donnees.recurrentesMasquees > 1 ? 'tâches récurrentes' : 'tâche récurrente'} aujourd’hui, masquées.
+        <button class="lien" onclick={() => aller('/taches')}>Voir dans Tâches ›</button>
+      </p>
+    {:else if contenu(id) === 0}<p class="muet">Rien pour vous aujourd’hui.</p>{/if}
+  {:else if id === 'en-cours'}
+    {#each donnees.enCours as t (t.id)}
+      {@const etat = etatLongue(t as unknown as Tache, donnees.aujourdHui, fuseau)}
+      {@const fait = !!maSaisieDuJour(t as unknown as Tache, session.utilisateur?.id, fuseau, donnees.aujourdHui)}
+      <div class="carte-tache" class:retard={etat.ton === 'rouge'}>
+        <div class="texte">
+          <h3><button class="ouvrir" onclick={() => (ouverte = t.id)}>{t.title}</button></h3>
+          <p class="muet" class:alerte={etat.ton === 'rouge' || etat.ton === 'orange'}>
+            {#if t.group}<span class="groupe"><PastilleGroupe color={t.group.color} icon={t.group.icon} taille={16} />{t.group.name}</span> ·{/if}
+            {etat.texte}{t.workedDays ? ` · travaillé ${t.workedDays} ${t.workedDays > 1 ? 'jours' : 'jour'}` : ''}
+          </p>
+        </div>
+        <button class="avancer" class:fait disabled={!peutCocher} onclick={() => avancer(t)}>
+          {fait ? '✓ Fait aujourd’hui' : 'Fait aujourd’hui'}
+        </button>
+      </div>
+    {/each}
+    {#if contenu(id) === 0}<p class="muet">Aucune tâche longue en cours.</p>{/if}
   {:else if id === 'rendez-vous'}
     {#each donnees.rendezVous as r, i (r.appointmentId + r.startAt)}
       {@const jour = jourEnClair(r.startAt, fuseau, donnees.aujourdHui)}
@@ -458,7 +499,8 @@
     {/if}
   {/if}
   {#each disposition as tuile, i (tuile.id)}
-    {#if edition || contenu(tuile.id) > 0 || !donnees}
+    <!-- La ligne « N tâches récurrentes masquées » garde Mes tâches visible. -->
+    {#if edition || contenu(tuile.id) > 0 || !donnees || (tuile.id === 'mes-taches' && donnees.recurrentesMasquees > 0)}
       <section
         class="tuile"
         class:fixe={!!tuile.hauteur}
@@ -864,6 +906,30 @@
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+
+  .avancer {
+    flex: none;
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 13px;
+    border-radius: var(--rayon);
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-encre);
+    font-weight: 600;
+  }
+
+  .avancer.fait {
+    background: transparent;
+    color: var(--accent);
+  }
+
+  .masquees {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
   }
 
   .carte-tache {
