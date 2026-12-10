@@ -140,6 +140,15 @@ terminal.
 - [x] Tout privé par défaut ; partage au foyer choisi par chacun ; suivi des enfants
 - [x] Health Connect dans l'app (hydratation, poids, taille), activable
 
+## Tâches longues (fait, serveur et app 0.15.0)
+
+- [x] Tâches longues, avec ou sans date limite : « Fait aujourd'hui » avec note,
+      journal, « Terminée » puis « Reprendre » ; section « En cours » sur l'accueil
+- [x] « Commence le » pour les tâches de fond (et longues)
+- [x] Masquer les tâches récurrentes de l'accueil (préférence de compte sur le web,
+      réglage du téléphone dans l'app)
+- [x] Groupes de tâches créés, modifiés, ordonnés et supprimés depuis l'app
+
 ## v0.8 — Notifications
 
 - [ ] Rappels configurables

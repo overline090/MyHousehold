@@ -51,7 +51,20 @@ les N jours, jours de la semaine, dates du mois ou de l'année, toutes les N sem
 N mois — avec une heure ou toute la journée, et un **premier jour** qui peut être dans
 le futur), de fond (à refaire dans les N jours) ou ponctuelle (avec ou sans date
 limite). L'aperçu des trois prochaines fois, avec qui s'en charge à tour de rôle, suit
-la saisie. Le « + », en tête de la page, ouvre la fiche complète.
+la saisie. Le « + », en tête de la page, ouvre la fiche complète. Une tâche de fond
+peut **commencer** plus tard : avant ce jour, elle attend, grisée. Le crayon d'un titre
+de groupe modifie le groupe (nom, icône, couleur) ou le supprime ; ses tâches restent,
+sans groupe.
+
+**Les tâches longues** (rénover la terrasse) ont un début et une date limite
+facultatifs. Chaque jour où l'on y travaille, « Fait aujourd'hui » le note dans leur
+journal, avec une note si l'on veut ; « Terminée » les range sous « Terminées », d'où
+« Reprendre » les ramène. Orange une semaine avant la date limite, rouge après. Leur
+fiche montre les jours travaillés, depuis quand, ce qui reste, les quatorze derniers
+jours et le journal. L'accueil les montre dans « En cours ».
+
+**Les tâches récurrentes sur l'accueil** se masquent dans Préférences : elles restent
+dans Tâches, leurs rappels sonnent toujours, et l'accueil dit combien il en cache.
 
 **Valider une tâche.** Ouvrir une tâche, depuis Tâches ou l'Accueil, montre d'abord
 où elle en est — à faire aujourd'hui et pour qui, en retard, faite (à quelle heure et

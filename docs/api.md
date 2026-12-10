@@ -298,7 +298,8 @@ Selon le `kind` :
 |---|---|---|
 | `recurrence`, `dueTime`, `graceHours` | `SCHEDULED` | `400 FIELD_NOT_APPLICABLE` sur les autres |
 | `maxIntervalSeconds`, `warnRatio` | `BACKGROUND` | Délai maximum, et seuil d'alerte (0,8) |
-| `dueDate` | `ONE_OFF` | Date limite, facultative |
+| `dueDate` | `ONE_OFF`, `LONG` | Date limite, facultative |
+| `startsOn` | `SCHEDULED`, `BACKGROUND`, `LONG` | Premier jour. Avant, une tâche de fond ou longue attend (`NOT_STARTED`) |
 
 `dueTime` absent signifie « toute la journée » : l'échéance est alors la **fin de la
 journée locale**, pas minuit — une tâche « du lundi » n'est pas en retard à 00 h 01
@@ -313,7 +314,8 @@ Contraintes refusées en `400 INVALID_RECURRENCE` ou `400 INVALID_ASSIGNMENT` :
 | `interval` hors de 1–366 | |
 | `FIXED` sans exactement une personne | Une occurrence n'a qu'un assigné : « plusieurs personnes fixes » n'a pas de traduction. Pour plusieurs personnes, c'est `ROTATION` |
 | `ROTATION` à moins de deux personnes | Un tour de rôle à une personne est une tâche fixe |
-| `ROTATION` sur une tâche `BACKGROUND` | Un tour de rôle suppose une suite d'échéances ; une tâche de fond n'en a pas |
+| `ROTATION` sur une tâche `BACKGROUND` ou `LONG` | Un tour de rôle suppose une suite d'échéances ; une tâche de fond ou longue n'en a pas |
+| `dueDate` avant `startsOn` sur une tâche `LONG` | Une date limite avant le début ne veut rien dire |
 | `ANYONE` avec une liste | Une tâche ouverte à tous ne désigne personne |
 | Un assigné sans `COMPLETE_TASKS` | Il n'aurait pas le droit de faire la tâche : l'assigner serait une impasse |
 
@@ -393,7 +395,9 @@ corrigée, ce qui invaliderait n'importe quel champ mis en cache.
 ]
 ```
 
-`state` vaut `NEVER_DONE`, `OK`, `DUE_SOON` ou `OVERDUE`. `elapsedSeconds` est fourni
+`state` vaut `NOT_STARTED`, `NEVER_DONE`, `OK`, `DUE_SOON` ou `OVERDUE`. Avec
+`startsOn`, la tâche attend jusqu'à ce jour (`NOT_STARTED`) ; jamais faite, son délai
+court ensuite depuis ce jour, pas depuis sa création. `elapsedSeconds` est fourni
 en plus de `lastDoneAt` pour que l'app affiche « il y a 20 jours » sans dépendre de
 l'horloge du téléphone, souvent décalée.
 
@@ -416,6 +420,27 @@ son `history` à jour.
 Dans `GET /tasks`, chaque tâche de fond porte aussi `recentDone` : ses vingt dernières
 saisies (`id`, `completedAt`, `completedById`, `note`), pour que l'app puisse en
 révoquer une hors ligne par son identifiant.
+
+### Tâches longues
+
+Une tâche `LONG` dure des semaines : rénover la terrasse, trier le grenier. Elle a un
+début facultatif (`startsOn`), une date limite facultative (`dueDate`), et un
+**journal des jours de travail**.
+
+| Appel | Effet |
+|---|---|
+| `POST /tasks/:id/done` | « Fait aujourd'hui » : `{ "id": "<uuid>", "note": "..." }`. Une saisie par personne et par jour local ; refaite le même jour, elle met la note à jour. Réponse : la tâche, avec `history` |
+| `PATCH /tasks/:id/done/:entryId` | `{ "note": "..." }` (0–500 caractères, `null` l'efface). Son auteur, ou `MANAGE_TASKS` (sinon `403`) |
+| `DELETE /tasks/:id/done/:entryId` | Annuler un jour, comme pour une tâche de fond |
+| `POST /tasks/:id/finish` | « Terminée » : `{ "finishedAt": "..." }` facultatif. Le journal est gardé |
+| `POST /tasks/:id/reopen` | « Reprendre » une tâche terminée |
+
+Dans `GET /tasks` (`?kind=LONG` pour elles seules), une tâche longue porte `state`
+(`NOT_STARTED`, `IN_PROGRESS`, `DUE_SOON` sept jours avant la date limite, `OVERDUE`
+après, `FINISHED`), `daysLeft`, `workedDays`, `firstWorkedOn`, `lastWorkedOn`,
+`finishedAt`, et `recentDone` (ses soixante dernières saisies). Rien de cela n'est
+stocké : tout se dérive du journal à la lecture. Dans `history`, chaque entrée porte
+son `day`, le jour local du foyer.
 
 ### Groupes de tâches
 

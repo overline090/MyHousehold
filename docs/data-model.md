@@ -147,6 +147,7 @@ due — et c'est le seul axe qui compte pour l'organisation d'un foyer.
 | `SCHEDULED` | À une date, selon une récurrence | Sortir les poubelles chaque lundi |
 | `BACKGROUND` | À refaire **dans un délai**, pas à une date | Changer les draps dans les 14 jours |
 | `ONE_OFF` | Une seule fois, avec ou sans date limite | Remplacer l'ampoule de la salle de bain |
+| `LONG` | Sur des semaines, jour après jour, jusqu'à « Terminée » | Rénover la terrasse avant le 31 janvier |
 
 Les **tâches de fond** (`BACKGROUND`) remplacent ce que la version précédente
 appelait des « compteurs ». Ce n'était pas une autre nature d'objet : c'est une tâche
@@ -160,7 +161,7 @@ fixe. Les appeler autrement créait deux listes là où le foyer n'en vit qu'une
 | `id` | uuid | |
 | `title` | text | |
 | `description` | text? | |
-| `kind` | enum | `SCHEDULED` \| `BACKGROUND` \| `ONE_OFF` |
+| `kind` | enum | `SCHEDULED` \| `BACKGROUND` \| `ONE_OFF` \| `LONG` |
 | `groupId` | uuid? | Groupe de tâches, facultatif |
 | `priority` | int | De +3 à −3, voir ci-dessous |
 | `assignmentMode` | enum | `FIXED` \| `ROTATION` \| `ANYONE` |
@@ -176,7 +177,14 @@ Selon le type :
 | `graceHours` | `SCHEDULED` | Délai avant de marquer manquée (24 par défaut) |
 | `maxIntervalSeconds` | `BACKGROUND` | Délai maximum entre deux fois |
 | `warnRatio` | `BACKGROUND` | Fraction du délai à partir de laquelle on prévient (0,8) |
-| `dueDate` | `ONE_OFF` | Date limite, facultative |
+| `dueDate` | `ONE_OFF`, `LONG` | Date limite, facultative |
+| `startsOn` | `SCHEDULED`, `BACKGROUND`, `LONG` | Premier jour ; avant, une tâche de fond ou longue attend |
+| `finishedAt` | `LONG` | « Terminée » ; nul tant qu'elle est en cours |
+
+Une tâche **longue** garde ses jours de travail comme une tâche de fond garde ses
+fois : des occurrences `DONE` sans date prévue (`scheduledFor` nul), une par personne
+et par jour, avec une note facultative. Son état (en cours, bientôt, en retard,
+terminée) et ses chiffres (jours travaillés, jours restants) se dérivent à la lecture.
 
 ### Récurrences
 
