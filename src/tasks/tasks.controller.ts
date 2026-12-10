@@ -22,7 +22,7 @@ import { CreateTaskDto } from './dto/create-task.dto';
 import { CreateTaskGroupDto, UpdateTaskGroupDto } from './dto/task-group.dto';
 import { ListOccurrencesDto } from './dto/list-occurrences.dto';
 import { ListTasksDto } from './dto/list-tasks.dto';
-import { MarkDoneDto } from './dto/mark-done.dto';
+import { MarkDoneDto, NoteSaisieDto, TerminerDto } from './dto/mark-done.dto';
 import {
   CompleteOccurrenceDto,
   SkipOccurrenceDto,
@@ -58,12 +58,8 @@ export class TasksController {
   @Post('tasks')
   @RequireRight(Right.MANAGE_TASKS)
   @ApiOperation({ summary: 'Créer une tâche' })
-  async create(
-    @CurrentUser() user: AuthenticatedUser,
-    @Body() dto: CreateTaskDto,
-  ) {
-    return this.tasks.create(
-      await this.households.currentId(), user.id, dto);
+  async create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateTaskDto) {
+    return this.tasks.create(await this.households.currentId(), user.id, dto);
   }
 
   @Get('contributions')
@@ -76,11 +72,8 @@ export class TasksController {
   @Get('tasks/:taskId')
   @RequireRight(Right.VIEW)
   @ApiOperation({ summary: 'Détail d’une tâche et ses dix prochaines échéances' })
-  async findOne(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
-  ) {
-    return this.tasks.findOne(
-      await this.households.currentId(), taskId);
+  async findOne(@Param('taskId', ParseUUIDPipe) taskId: string) {
+    return this.tasks.findOne(await this.households.currentId(), taskId);
   }
 
   @Patch('tasks/:taskId')
@@ -92,19 +85,15 @@ export class TasksController {
     @Param('taskId', ParseUUIDPipe) taskId: string,
     @Body() dto: UpdateTaskDto,
   ) {
-    return this.tasks.update(
-      await this.households.currentId(), taskId, dto);
+    return this.tasks.update(await this.households.currentId(), taskId, dto);
   }
 
   @Delete('tasks/:taskId')
   @RequireRight(Right.MANAGE_TASKS)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Supprimer une tâche en conservant son historique' })
-  async remove(
-    @Param('taskId', ParseUUIDPipe) taskId: string,
-  ): Promise<void> {
-    return this.tasks.remove(
-      await this.households.currentId(), taskId);
+  async remove(@Param('taskId', ParseUUIDPipe) taskId: string): Promise<void> {
+    return this.tasks.remove(await this.households.currentId(), taskId);
   }
 
   // 201 : déclarer une tâche de fond faite crée bien une entrée au
@@ -117,12 +106,7 @@ export class TasksController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: MarkDoneDto,
   ) {
-    return this.tasks.markDone(
-      await this.households.currentId(),
-      taskId,
-      user.id,
-      dto,
-    );
+    return this.tasks.markDone(await this.households.currentId(), taskId, user.id, dto);
   }
 
   // Révoquer une saisie : « fait » par erreur, ou pas vraiment fait. La
@@ -142,6 +126,51 @@ export class TasksController {
       user.id,
       user.rights.includes(Right.MANAGE_TASKS),
     );
+  }
+
+  // La note d'une saisie : ce qui a été fait ce jour-là.
+  @Patch('tasks/:taskId/done/:entryId')
+  @RequireRight(Right.COMPLETE_TASKS)
+  @ApiOperation({ summary: 'Changer la note d’une saisie du journal' })
+  async noterSaisie(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('entryId', ParseUUIDPipe) entryId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: NoteSaisieDto,
+  ) {
+    return this.tasks.noterSaisie(
+      await this.households.currentId(),
+      taskId,
+      entryId,
+      user.id,
+      user.rights.includes(Right.MANAGE_TASKS),
+      dto.note ?? null,
+    );
+  }
+
+  @Post('tasks/:taskId/finish')
+  @RequireRight(Right.COMPLETE_TASKS)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Déclarer une tâche longue terminée' })
+  async terminer(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: TerminerDto,
+  ) {
+    return this.tasks.terminer(
+      await this.households.currentId(),
+      taskId,
+      user.id,
+      dto.finishedAt,
+    );
+  }
+
+  @Post('tasks/:taskId/reopen')
+  @RequireRight(Right.COMPLETE_TASKS)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reprendre une tâche longue terminée' })
+  async reprendre(@Param('taskId', ParseUUIDPipe) taskId: string) {
+    return this.tasks.reprendre(await this.households.currentId(), taskId);
   }
 
   // ── Groupes ──────────────────────────────────────────────────────────
@@ -185,12 +214,8 @@ export class TasksController {
   @Get('occurrences')
   @RequireRight(Right.VIEW)
   @ApiOperation({ summary: 'Ce qu’il y a à faire, sur une fenêtre de jours' })
-  async list(
-    @CurrentUser() user: AuthenticatedUser,
-    @Query() query: ListOccurrencesDto,
-  ) {
-    return this.occurrences.list(
-      await this.households.currentId(), user.id, query);
+  async list(@CurrentUser() user: AuthenticatedUser, @Query() query: ListOccurrencesDto) {
+    return this.occurrences.list(await this.households.currentId(), user.id, query);
   }
 
   // 200 et non 201 : cocher une tâche ne crée pas de ressource, c'est un
@@ -206,18 +231,19 @@ export class TasksController {
     @Body() dto: CompleteOccurrenceDto,
   ) {
     return this.occurrences.complete(
-      await this.households.currentId(), occurrenceId, user.id, dto);
+      await this.households.currentId(),
+      occurrenceId,
+      user.id,
+      dto,
+    );
   }
 
   @Post('occurrences/:occurrenceId/uncomplete')
   @HttpCode(HttpStatus.OK)
   @RequireRight(Right.COMPLETE_TASKS)
   @ApiOperation({ summary: 'Décocher (48 heures)' })
-  async uncomplete(
-    @Param('occurrenceId', ParseUUIDPipe) occurrenceId: string,
-  ) {
-    return this.occurrences.uncomplete(
-      await this.households.currentId(), occurrenceId);
+  async uncomplete(@Param('occurrenceId', ParseUUIDPipe) occurrenceId: string) {
+    return this.occurrences.uncomplete(await this.households.currentId(), occurrenceId);
   }
 
   @Post('occurrences/:occurrenceId/skip')
@@ -230,7 +256,11 @@ export class TasksController {
     @Body() dto: SkipOccurrenceDto,
   ) {
     return this.occurrences.skip(
-      await this.households.currentId(), occurrenceId, user.id, dto);
+      await this.households.currentId(),
+      occurrenceId,
+      user.id,
+      dto,
+    );
   }
 
   @Patch('occurrences/:occurrenceId')
@@ -242,7 +272,6 @@ export class TasksController {
     @Param('occurrenceId', ParseUUIDPipe) occurrenceId: string,
     @Body() dto: UpdateOccurrenceDto,
   ) {
-    return this.occurrences.update(
-      await this.households.currentId(), occurrenceId, dto);
+    return this.occurrences.update(await this.households.currentId(), occurrenceId, dto);
   }
 }

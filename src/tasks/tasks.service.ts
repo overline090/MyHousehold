@@ -15,6 +15,7 @@ import { ErrorCode } from '../common/errors/error-codes';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { assertAssignmentIsCoherent, assigneeForOrdinal } from './assignment';
 import { BackgroundStateInfo, deriveBackgroundState } from './background-state';
+import { deriveLongState, joursTravailles, LongStateInfo } from './long-state';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { versForme } from './dto/recurrence.dto';
 import { formToRrule, rruleToForm } from './recurrence-forms';
@@ -60,6 +61,7 @@ const taskSelect = {
   maxIntervalSeconds: true,
   warnRatio: true,
   dueDate: true,
+  finishedAt: true,
   assignmentMode: true,
   isActive: true,
   startsOn: true,
@@ -108,6 +110,8 @@ export class TasksService {
     assertAssignmentIsCoherent(mode, assignees);
     await this.assertAssigneesPeuventCompleter(assignees);
     assertDateOrder(dto.startsOn ?? undefined, dto.endsOn ?? undefined);
+    if (kind === TaskKind.LONG)
+      assertDebutAvantLimite(dto.startsOn ?? undefined, dto.dueDate ?? undefined);
     await this.assertGroupeDuFoyer(householdId, dto.groupId ?? null);
 
     if (dto.id) {
@@ -178,27 +182,42 @@ export class TasksService {
       orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }],
     });
 
-    const etats = await this.etatsDeFond(tasks);
-    // Le journal récent des tâches de fond : l'app le garde pour pouvoir
-    // révoquer une saisie hors ligne, par son identifiant.
-    const deFond = tasks.filter((t) => t.kind === TaskKind.BACKGROUND).map((t) => t.id);
-    const journal = deFond.length
+    const timezone = await this.fuseau(householdId);
+    const etats = await this.etatsDeFond(tasks, timezone);
+    const longues = await this.etatsLongs(tasks, timezone);
+    // Le journal récent des tâches de fond et des tâches longues : l'app le
+    // garde pour pouvoir révoquer une saisie hors ligne, par son identifiant.
+    const avecJournal = tasks
+      .filter((t) => t.kind === TaskKind.BACKGROUND || t.kind === TaskKind.LONG)
+      .map((t) => t.id);
+    const journal = avecJournal.length
       ? await this.prisma.taskOccurrence.findMany({
-          where: { taskId: { in: deFond }, deletedAt: null, status: OccurrenceStatus.DONE },
-          select: { id: true, taskId: true, completedAt: true, note: true, completedById: true },
+          where: {
+            taskId: { in: avecJournal },
+            deletedAt: null,
+            status: OccurrenceStatus.DONE,
+          },
+          select: {
+            id: true,
+            taskId: true,
+            completedAt: true,
+            note: true,
+            completedById: true,
+          },
           orderBy: { completedAt: 'desc' },
-          take: 50 * deFond.length,
+          take: 100 * avecJournal.length,
         })
       : [];
     const parTache = new Map<string, typeof journal>();
     for (const e of journal) {
       const liste = parTache.get(e.taskId) ?? [];
-      if (liste.length < 20) liste.push(e);
+      const max = tasks.find((t) => t.id === e.taskId)?.kind === TaskKind.LONG ? 60 : 20;
+      if (liste.length < max) liste.push(e);
       parTache.set(e.taskId, liste);
     }
     return tasks.map((task) => {
-      const vue = shapeTask(task, etats.get(task.id));
-      if (task.kind !== TaskKind.BACKGROUND) return vue;
+      const vue = shapeTask(task, etats.get(task.id), longues.get(task.id));
+      if (task.kind !== TaskKind.BACKGROUND && task.kind !== TaskKind.LONG) return vue;
       return {
         ...vue,
         recentDone: (parTache.get(task.id) ?? []).map(({ taskId: _t, ...e }) => e),
@@ -217,7 +236,9 @@ export class TasksService {
       select: { timezone: true },
     });
     const mois = month ?? todayIn(household.timezone, this.clock.now()).slice(0, 7);
-    const debut = DateTime.fromISO(`${mois}-01`, { zone: household.timezone }).startOf('month');
+    const debut = DateTime.fromISO(`${mois}-01`, { zone: household.timezone }).startOf(
+      'month',
+    );
     const fin = debut.endOf('month');
 
     const faites = await this.prisma.taskOccurrence.findMany({
@@ -230,17 +251,30 @@ export class TasksService {
       },
       select: {
         completedById: true,
-        task: { select: { group: { select: { id: true, name: true, color: true, icon: true } } } },
+        task: {
+          select: {
+            group: { select: { id: true, name: true, color: true, icon: true } },
+          },
+        },
       },
     });
 
     const parMembre = new Map<string, number>();
-    const parGroupe = new Map<string, { id: string | null; name: string | null; color: string | null; count: number }>();
+    const parGroupe = new Map<
+      string,
+      { id: string | null; name: string | null; color: string | null; count: number }
+    >();
     for (const f of faites) {
-      if (f.completedById) parMembre.set(f.completedById, (parMembre.get(f.completedById) ?? 0) + 1);
+      if (f.completedById)
+        parMembre.set(f.completedById, (parMembre.get(f.completedById) ?? 0) + 1);
       const g = f.task.group;
       const cle = g?.id ?? 'aucun';
-      const courant = parGroupe.get(cle) ?? { id: g?.id ?? null, name: g?.name ?? null, color: g?.color ?? null, count: 0 };
+      const courant = parGroupe.get(cle) ?? {
+        id: g?.id ?? null,
+        name: g?.name ?? null,
+        color: g?.color ?? null,
+        count: 0,
+      };
       courant.count += 1;
       parGroupe.set(cle, courant);
     }
@@ -266,7 +300,7 @@ export class TasksService {
     // Une tâche de fond n'a pas d'échéances à venir : ce qu'on veut voir
     // d'elle, c'est quand elle a été faite — le journal qui faisait
     // l'intérêt des anciens compteurs, et qui est conservé.
-    if (task.kind === TaskKind.BACKGROUND) {
+    if (task.kind === TaskKind.BACKGROUND || task.kind === TaskKind.LONG) {
       const history = await this.prisma.taskOccurrence.findMany({
         where: { taskId, deletedAt: null, status: OccurrenceStatus.DONE },
         select: {
@@ -276,11 +310,24 @@ export class TasksService {
           completedBy: { select: { id: true, firstName: true, lastName: true } },
         },
         orderBy: { completedAt: 'desc' },
-        take: 20,
+        // Le journal d'un chantier se lit en entier ; celui d'une tâche de
+        // fond, sur ses dernières fois.
+        take: task.kind === TaskKind.LONG ? 500 : 20,
       });
 
-      const etats = await this.etatsDeFond([task]);
-      return { ...shapeTask(task, etats.get(task.id)), history };
+      const timezone = await this.fuseau(householdId);
+      const etats = await this.etatsDeFond([task], timezone);
+      const longues = await this.etatsLongs([task], timezone);
+      return {
+        ...shapeTask(task, etats.get(task.id), longues.get(task.id)),
+        history: history.map((h) => ({
+          ...h,
+          // Le jour au fuseau du foyer : c'est lui que le journal affiche.
+          day: h.completedAt
+            ? DateTime.fromJSDate(h.completedAt, { zone: timezone }).toISODate()
+            : null,
+        })),
+      };
     }
 
     const upcoming = await this.prisma.taskOccurrence.findMany({
@@ -302,7 +349,9 @@ export class TasksService {
       where: {
         taskId,
         deletedAt: null,
-        status: { in: [OccurrenceStatus.DONE, OccurrenceStatus.MISSED, OccurrenceStatus.SKIPPED] },
+        status: {
+          in: [OccurrenceStatus.DONE, OccurrenceStatus.MISSED, OccurrenceStatus.SKIPPED],
+        },
       },
       select: {
         id: true,
@@ -338,19 +387,18 @@ export class TasksService {
    * occurrence datée : c'est un journal, et deux saisies hors-ligne
    * concurrentes sont deux faits, pas un conflit.
    */
-  async markDone(
-    householdId: string,
-    taskId: string,
-    userId: string,
-    dto: MarkDoneDto,
-  ) {
+  async markDone(householdId: string, taskId: string, userId: string, dto: MarkDoneDto) {
     const task = await this.prisma.task.findFirst({
       where: { id: taskId, householdId, deletedAt: null },
-      select: { id: true, kind: true, title: true },
+      select: { id: true, kind: true, title: true, finishedAt: true },
     });
 
     if (!task) {
       throw AppException.notFound("Cette tâche n'existe pas.");
+    }
+
+    if (task.kind === TaskKind.LONG) {
+      return this.noterUnJour(householdId, task, userId, dto);
     }
 
     if (task.kind !== TaskKind.BACKGROUND) {
@@ -405,6 +453,174 @@ export class TasksService {
     return this.findOne(householdId, taskId);
   }
 
+  /**
+   * « Fait aujourd'hui » sur une tâche longue : un jour de travail au
+   * journal. Une seule saisie par personne et par jour ; la refaire ne
+   * change que sa note. Deux personnes le même jour : deux saisies.
+   */
+  private async noterUnJour(
+    householdId: string,
+    task: { id: string; title: string; finishedAt: Date | null },
+    userId: string,
+    dto: MarkDoneDto,
+  ) {
+    if (task.finishedAt) {
+      throw AppException.badRequest(
+        ErrorCode.VALIDATION_FAILED,
+        'Cette tâche est terminée. Reprenez-la pour y noter un jour de travail.',
+      );
+    }
+    const completedAt = this.instantPasse(dto.completedAt);
+    const note = dto.note === undefined ? undefined : dto.note.trim() || null;
+
+    if (dto.id) {
+      const existante = await this.prisma.taskOccurrence.findUnique({
+        where: { id: dto.id },
+        select: { id: true, taskId: true },
+      });
+      if (existante) {
+        if (existante.taskId !== task.id) throw AppException.notFound();
+        return this.findOne(householdId, task.id);
+      }
+    }
+
+    const timezone = await this.fuseau(householdId);
+    const jour = DateTime.fromJSDate(completedAt, { zone: timezone });
+    const memeJour = await this.prisma.taskOccurrence.findFirst({
+      where: {
+        taskId: task.id,
+        completedById: userId,
+        status: OccurrenceStatus.DONE,
+        deletedAt: null,
+        completedAt: {
+          gte: jour.startOf('day').toJSDate(),
+          lte: jour.endOf('day').toJSDate(),
+        },
+      },
+      select: { id: true },
+    });
+    if (memeJour) {
+      if (note !== undefined) {
+        await this.prisma.taskOccurrence.update({
+          where: { id: memeJour.id },
+          data: { note },
+        });
+      }
+      return this.findOne(householdId, task.id);
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.taskOccurrence.create({
+        data: {
+          id: dto.id,
+          taskId: task.id,
+          householdId,
+          status: OccurrenceStatus.DONE,
+          completedAt,
+          completedById: userId,
+          note: note ?? null,
+        },
+      }),
+      this.prisma.activityLog.create({
+        data: {
+          householdId,
+          actorId: userId,
+          verb: ActivityVerb.LONG_TASK_WORKED,
+          summary: `a avancé « ${task.title} »`,
+          subjectType: 'task',
+          subjectId: task.id,
+        },
+      }),
+    ]);
+    return this.findOne(householdId, task.id);
+  }
+
+  /** La note d'une saisie du journal : ce qui a été fait ce jour-là. */
+  async noterSaisie(
+    householdId: string,
+    taskId: string,
+    entryId: string,
+    userId: string,
+    gereLesTaches: boolean,
+    note: string | null,
+  ) {
+    const entree = await this.prisma.taskOccurrence.findFirst({
+      where: {
+        id: entryId,
+        taskId,
+        householdId,
+        deletedAt: null,
+        status: OccurrenceStatus.DONE,
+        task: { kind: { in: [TaskKind.BACKGROUND, TaskKind.LONG] } },
+      },
+      select: { id: true, completedById: true },
+    });
+    if (!entree) throw AppException.notFound("Cette saisie n'existe pas.");
+    if (entree.completedById !== userId && !gereLesTaches) {
+      throw AppException.forbidden(
+        ErrorCode.FORBIDDEN_RIGHT,
+        'Seule la personne qui l’a saisie, ou qui gère les tâches, peut changer sa note.',
+      );
+    }
+    await this.prisma.taskOccurrence.update({
+      where: { id: entryId },
+      data: { note: note?.trim() || null },
+    });
+    return this.findOne(householdId, taskId);
+  }
+
+  /** « Terminée » : la tâche longue quitte la liste, avec son journal. Rejouée, rien ne change. */
+  async terminer(householdId: string, taskId: string, userId: string, quand?: string) {
+    const task = await this.tacheLongue(householdId, taskId);
+    if (!task.finishedAt) {
+      await this.prisma.$transaction([
+        this.prisma.task.update({
+          where: { id: taskId },
+          data: { finishedAt: this.instantPasse(quand) },
+        }),
+        this.prisma.activityLog.create({
+          data: {
+            householdId,
+            actorId: userId,
+            verb: ActivityVerb.LONG_TASK_FINISHED,
+            summary: `a terminé « ${task.title} »`,
+            subjectType: 'task',
+            subjectId: taskId,
+          },
+        }),
+      ]);
+    }
+    return this.findOne(householdId, taskId);
+  }
+
+  /** Reprendre une tâche longue terminée trop tôt. */
+  async reprendre(householdId: string, taskId: string) {
+    const task = await this.tacheLongue(householdId, taskId);
+    if (task.finishedAt) {
+      await this.prisma.task.update({
+        where: { id: taskId },
+        data: { finishedAt: null },
+      });
+    }
+    return this.findOne(householdId, taskId);
+  }
+
+  private async tacheLongue(householdId: string, taskId: string) {
+    const task = await this.prisma.task.findFirst({
+      where: { id: taskId, householdId, deletedAt: null },
+      select: { id: true, kind: true, title: true, finishedAt: true },
+    });
+    if (!task) throw AppException.notFound("Cette tâche n'existe pas.");
+    if (task.kind !== TaskKind.LONG) {
+      throw AppException.badRequest(
+        ErrorCode.FIELD_NOT_APPLICABLE,
+        'Seule une tâche longue se termine ainsi.',
+        { kind: task.kind },
+      );
+    }
+    return task;
+  }
+
   async update(householdId: string, taskId: string, dto: UpdateTaskDto) {
     const existing = await this.prisma.task.findFirst({
       where: { id: taskId, householdId, deletedAt: null },
@@ -412,12 +628,26 @@ export class TasksService {
         id: true,
         kind: true,
         assignmentMode: true,
+        startsOn: true,
+        dueDate: true,
         assignees: { select: { userId: true }, orderBy: { position: 'asc' } },
       },
     });
 
     if (!existing) {
       throw AppException.notFound("Cette tâche n'existe pas.");
+    }
+
+    if (existing.kind === TaskKind.LONG) {
+      const debut =
+        dto.startsOn === undefined
+          ? existing.startsOn && toLocalDate(existing.startsOn)
+          : dto.startsOn;
+      const limite =
+        dto.dueDate === undefined
+          ? existing.dueDate && toLocalDate(existing.dueDate)
+          : dto.dueDate;
+      assertDebutAvantLimite(debut ?? undefined, limite ?? undefined);
     }
 
     // Le type ne change pas après coup : une tâche récurrente devenue
@@ -463,7 +693,8 @@ export class TasksService {
         where: { id: taskId },
         data: {
           title: dto.title?.trim(),
-          description: dto.description === undefined ? undefined : nettoyerDetails(dto.description),
+          description:
+            dto.description === undefined ? undefined : nettoyerDetails(dto.description),
           groupId: dto.groupId === undefined ? undefined : dto.groupId,
           priority: dto.priority,
           rrule,
@@ -510,9 +741,20 @@ export class TasksService {
    * les siennes ; qui gère les tâches peut révoquer celles des autres.
    * Rejouée (file hors ligne), une révocation déjà faite est un succès.
    */
-  async undoDone(householdId: string, taskId: string, entryId: string, userId: string, gereLesTaches: boolean) {
+  async undoDone(
+    householdId: string,
+    taskId: string,
+    entryId: string,
+    userId: string,
+    gereLesTaches: boolean,
+  ) {
     const entree = await this.prisma.taskOccurrence.findFirst({
-      where: { id: entryId, taskId, householdId, task: { kind: TaskKind.BACKGROUND } },
+      where: {
+        id: entryId,
+        taskId,
+        householdId,
+        task: { kind: { in: [TaskKind.BACKGROUND, TaskKind.LONG] } },
+      },
       select: { id: true, deletedAt: true, completedById: true, status: true },
     });
     if (!entree || entree.status !== OccurrenceStatus.DONE) {
@@ -525,7 +767,10 @@ export class TasksService {
           'Seule la personne qui l’a saisie, ou qui gère les tâches, peut la révoquer.',
         );
       }
-      await this.prisma.taskOccurrence.update({ where: { id: entryId }, data: { deletedAt: this.clock.now() } });
+      await this.prisma.taskOccurrence.update({
+        where: { id: entryId },
+        data: { deletedAt: this.clock.now() },
+      });
     }
     return this.findOne(householdId, taskId);
   }
@@ -595,7 +840,8 @@ export class TasksService {
     // Une tâche de fond n'a pas d'échéance à matérialiser : son état se
     // dérive de sa dernière complétion. Une tâche ponctuelle en a une
     // seule, posée à la création.
-    if (task.kind === TaskKind.BACKGROUND) {
+    // Une tâche longue non plus : son journal se remplit jour après jour.
+    if (task.kind === TaskKind.BACKGROUND || task.kind === TaskKind.LONG) {
       return 0;
     }
 
@@ -747,7 +993,14 @@ export class TasksService {
    * passé ou corrigée, ce qui invaliderait n'importe quel cache.
    */
   private async etatsDeFond(
-    tasks: { id: string; kind: TaskKind; maxIntervalSeconds: number | null; warnRatio: Prisma.Decimal }[],
+    tasks: {
+      id: string;
+      kind: TaskKind;
+      maxIntervalSeconds: number | null;
+      warnRatio: Prisma.Decimal;
+      startsOn: Date | null;
+    }[],
+    timezone: string,
   ): Promise<Map<string, BackgroundStateInfo & { lastDoneAt: Date | null }>> {
     const deFond = tasks.filter((task) => task.kind === TaskKind.BACKGROUND);
     const etats = new Map<string, BackgroundStateInfo & { lastDoneAt: Date | null }>();
@@ -782,11 +1035,71 @@ export class TasksService {
           maxIntervalSeconds: task.maxIntervalSeconds,
           warnRatio: Number(task.warnRatio),
           now,
+          startsAt: task.startsOn
+            ? DateTime.fromISO(toLocalDate(task.startsOn), { zone: timezone })
+                .startOf('day')
+                .toJSDate()
+            : null,
         }),
       });
     }
 
     return etats;
+  }
+
+  /** Jours de travail et état des tâches longues de la liste. */
+  private async etatsLongs(
+    tasks: {
+      id: string;
+      kind: TaskKind;
+      startsOn: Date | null;
+      dueDate: Date | null;
+      finishedAt: Date | null;
+    }[],
+    timezone: string,
+  ): Promise<Map<string, EtatLong>> {
+    const longues = tasks.filter((t) => t.kind === TaskKind.LONG);
+    const etats = new Map<string, EtatLong>();
+    if (longues.length === 0) return etats;
+
+    const saisies = await this.prisma.taskOccurrence.findMany({
+      where: {
+        taskId: { in: longues.map((t) => t.id) },
+        status: OccurrenceStatus.DONE,
+        deletedAt: null,
+      },
+      select: { taskId: true, completedAt: true },
+    });
+    const parTache = new Map<string, Date[]>();
+    for (const s of saisies) {
+      if (!s.completedAt) continue;
+      parTache.set(s.taskId, [...(parTache.get(s.taskId) ?? []), s.completedAt]);
+    }
+    const today = todayIn(timezone, this.clock.now());
+    for (const t of longues) {
+      const instants = parTache.get(t.id) ?? [];
+      const jours = joursTravailles(instants, timezone);
+      etats.set(t.id, {
+        ...deriveLongState({
+          startsOn: t.startsOn ? toLocalDate(t.startsOn) : null,
+          dueDate: t.dueDate ? toLocalDate(t.dueDate) : null,
+          finishedAt: t.finishedAt,
+          today,
+        }),
+        workedDays: jours.length,
+        firstWorkedOn: jours[0] ?? null,
+        lastWorkedOn: jours[jours.length - 1] ?? null,
+      });
+    }
+    return etats;
+  }
+
+  private async fuseau(householdId: string): Promise<string> {
+    const foyer = await this.prisma.household.findFirstOrThrow({
+      where: { id: householdId },
+      select: { timezone: true },
+    });
+    return foyer.timezone;
   }
 
   /** Un groupe d'un autre foyer n'existe pas pour celui-ci. */
@@ -861,9 +1174,16 @@ function dateOuRien(valeur: string | null | undefined): Date | null | undefined 
   return valeur ? new Date(valeur) : null;
 }
 
+type EtatLong = LongStateInfo & {
+  workedDays: number;
+  firstWorkedOn: string | null;
+  lastWorkedOn: string | null;
+};
+
 function shapeTask(
   task: TaskRow,
   etat?: BackgroundStateInfo & { lastDoneAt: Date | null },
+  longue?: EtatLong,
 ) {
   const { warnRatio, ...reste } = task;
 
@@ -889,6 +1209,15 @@ function shapeTask(
           nextDueAt: etat.nextDueAt,
         }
       : {}),
+    ...(longue
+      ? {
+          state: longue.status,
+          daysLeft: longue.daysLeft,
+          workedDays: longue.workedDays,
+          firstWorkedOn: longue.firstWorkedOn,
+          lastWorkedOn: longue.lastWorkedOn,
+        }
+      : {}),
   };
 }
 
@@ -905,6 +1234,16 @@ function finDeJournee(jour: Date): Date {
 /** Une colonne `date` PostgreSQL revient en Date à minuit UTC. */
 function toLocalDate(value: Date): LocalDate {
   return value.toISOString().slice(0, 10);
+}
+
+/** Une date limite avant le début ne veut rien dire. */
+function assertDebutAvantLimite(startsOn?: string, dueDate?: string): void {
+  if (startsOn && dueDate && startsOn > dueDate) {
+    throw AppException.badRequest(
+      ErrorCode.VALIDATION_FAILED,
+      'La date limite précède la date de début.',
+    );
+  }
 }
 
 function assertDateOrder(startsOn?: string, endsOn?: string): void {

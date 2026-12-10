@@ -443,8 +443,10 @@ export class SetupService implements OnModuleInit {
         householdName: summary.householdName,
         timezone: summary.timezone,
         groups: summary.groups?.length ?? 0,
-        tasks: summary.tasks.filter((t) => t.kind !== 'ONE_OFF').length,
+        tasks: summary.tasks.filter((t) => t.kind !== 'ONE_OFF' && t.kind !== 'LONG')
+          .length,
         oneOffTasks: summary.tasks.filter((t) => t.kind === 'ONE_OFF').length,
+        longTasks: summary.tasks.filter((t) => t.kind === 'LONG').length,
         backgroundTasks: summary.backgroundTasks.length,
         appointments: summary.appointments.length,
       },
@@ -491,6 +493,7 @@ export class SetupService implements OnModuleInit {
 
     for (const task of summary.tasks) {
       const ponctuelle = task.kind === 'ONE_OFF';
+      const longue = task.kind === 'LONG';
       const created = await tx.task.create({
         data: {
           id: task.id,
@@ -498,10 +501,16 @@ export class SetupService implements OnModuleInit {
           createdById,
           title: task.title,
           description: task.description ?? null,
-          kind: ponctuelle ? TaskKind.ONE_OFF : TaskKind.SCHEDULED,
-          rrule: ponctuelle ? null : task.rrule,
-          dueTime: task.dueTime ?? null,
-          dueDate: ponctuelle && task.dueDate ? new Date(task.dueDate) : null,
+          kind: longue
+            ? TaskKind.LONG
+            : ponctuelle
+              ? TaskKind.ONE_OFF
+              : TaskKind.SCHEDULED,
+          rrule: ponctuelle || longue ? null : task.rrule,
+          dueTime: longue ? null : (task.dueTime ?? null),
+          dueDate: (ponctuelle || longue) && task.dueDate ? new Date(task.dueDate) : null,
+          startsOn: longue && task.startsOn ? new Date(task.startsOn) : null,
+          finishedAt: longue && task.finishedAt ? new Date(task.finishedAt) : null,
           groupId: groupeConnu(task.groupId),
           priority: task.priority ?? 0,
           // Les tâches arrivent sans assignation : il n'y avait qu'une
@@ -511,6 +520,18 @@ export class SetupService implements OnModuleInit {
         select: { id: true },
       });
       taskIds.push(created.id);
+      // Les jours de travail d'une tâche longue, au nom du premier compte.
+      if (longue && task.workedAt?.length) {
+        await tx.taskOccurrence.createMany({
+          data: task.workedAt.map((quand) => ({
+            taskId: created.id,
+            householdId,
+            status: OccurrenceStatus.DONE,
+            completedAt: new Date(quand),
+            completedById: createdById,
+          })),
+        });
+      }
     }
 
     // Les tâches de fond du téléphone — ce que l'app appelait des
@@ -525,6 +546,7 @@ export class SetupService implements OnModuleInit {
           description: deFond.description ?? null,
           kind: TaskKind.BACKGROUND,
           maxIntervalSeconds: deFond.maxIntervalSeconds ?? null,
+          startsOn: deFond.startsOn ? new Date(deFond.startsOn) : null,
           priority: deFond.priority ?? 0,
           groupId: groupeConnu(deFond.groupId),
           assignmentMode: AssignmentMode.ANYONE,
@@ -595,12 +617,15 @@ interface ImportSummary {
     id?: string;
     title: string;
     description?: string;
-    kind?: 'SCHEDULED' | 'ONE_OFF';
+    kind?: 'SCHEDULED' | 'ONE_OFF' | 'LONG';
     rrule?: string;
     dueTime?: string;
     dueDate?: string;
     groupId?: string;
     priority?: number;
+    startsOn?: string;
+    finishedAt?: string;
+    workedAt?: string[];
   }[];
   backgroundTasks: {
     id?: string;
@@ -610,6 +635,7 @@ interface ImportSummary {
     priority?: number;
     groupId?: string;
     lastDoneAt?: string;
+    startsOn?: string;
   }[];
   appointments: {
     id?: string;

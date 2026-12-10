@@ -93,3 +93,53 @@ describe('deriveBackgroundState', () => {
     expect(state.status).toBe(BackgroundState.OK);
   });
 });
+
+describe('deriveBackgroundState avec une date de début', () => {
+  const debut = new Date('2026-10-01T00:00:00Z');
+
+  it('attend avant sa date de début', () => {
+    const state = deriveBackgroundState({
+      lastDoneAt: null,
+      maxIntervalSeconds: 14 * DAY,
+      warnRatio: 0.8,
+      now: new Date('2026-09-20T12:00:00Z'),
+      startsAt: debut,
+    });
+    expect(state.status).toBe(BackgroundState.NOT_STARTED);
+    expect(state.elapsedSeconds).toBeNull();
+    expect(state.nextDueAt?.toISOString()).toBe('2026-10-15T00:00:00.000Z');
+  });
+
+  it('compte l’intervalle depuis le début tant qu’elle n’a jamais été faite', () => {
+    const ok = deriveBackgroundState({
+      lastDoneAt: null,
+      maxIntervalSeconds: 14 * DAY,
+      warnRatio: 0.8,
+      now: new Date('2026-10-05T00:00:00Z'),
+      startsAt: debut,
+    });
+    expect(ok.status).toBe(BackgroundState.OK);
+    expect(ok.nextDueAt?.toISOString()).toBe('2026-10-15T00:00:00.000Z');
+
+    const retard = deriveBackgroundState({
+      lastDoneAt: null,
+      maxIntervalSeconds: 14 * DAY,
+      warnRatio: 0.8,
+      now: NOW,
+      startsAt: debut,
+    });
+    expect(retard.status).toBe(BackgroundState.OVERDUE);
+  });
+
+  it('suit la dernière fois une fois faite', () => {
+    const state = deriveBackgroundState({
+      lastDoneAt: at(3),
+      maxIntervalSeconds: 14 * DAY,
+      warnRatio: 0.8,
+      now: NOW,
+      startsAt: debut,
+    });
+    expect(state.status).toBe(BackgroundState.OK);
+    expect(state.elapsedSeconds).toBe(3 * DAY);
+  });
+});

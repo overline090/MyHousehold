@@ -9,14 +9,16 @@ import { ErrorCode } from '../common/errors/error-codes';
  */
 const CHAMPS_PAR_TYPE: Record<TaskKind, readonly string[]> = {
   [TaskKind.SCHEDULED]: ['rrule', 'dueTime', 'graceHours', 'startsOn', 'endsOn'],
-  [TaskKind.BACKGROUND]: ['maxIntervalSeconds', 'warnRatio'],
+  [TaskKind.BACKGROUND]: ['maxIntervalSeconds', 'warnRatio', 'startsOn'],
   [TaskKind.ONE_OFF]: ['dueDate'],
+  [TaskKind.LONG]: ['dueDate', 'startsOn'],
 };
 
 const LIBELLE: Record<TaskKind, string> = {
   [TaskKind.SCHEDULED]: 'récurrente',
   [TaskKind.BACKGROUND]: 'de fond',
   [TaskKind.ONE_OFF]: 'ponctuelle',
+  [TaskKind.LONG]: 'longue',
 };
 
 /** Les champs renseignés qui n'appartiennent pas à ce type de tâche. */

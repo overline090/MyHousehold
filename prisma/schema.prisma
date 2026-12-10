@@ -45,6 +45,10 @@ enum TaskKind {
   BACKGROUND
   /// Une seule fois, avec ou sans date limite.
   ONE_OFF
+  /// Un chantier de plusieurs jours (rénover la terrasse), avec ou sans
+  /// date limite : chacun note les jours où il y a travaillé, puis on la
+  /// déclare terminée.
+  LONG
 }
 
 enum AssignmentMode {
@@ -125,6 +129,8 @@ enum ActivityVerb {
   MEMBER_STATUS_CHANGED
   ADMIN_RIGHTS_TRANSFERRED
   STOCK_OUT
+  LONG_TASK_WORKED
+  LONG_TASK_FINISHED
 }
 
 // ──────────────────────── Identité et foyer ─────────────────────────────
@@ -325,8 +331,10 @@ model Task {
   /// BACKGROUND — fraction du délai à partir de laquelle on prévient.
   warnRatio          Decimal @default(0.8) @db.Decimal(3, 2)
 
-  /// ONE_OFF — date limite, facultative.
+  /// ONE_OFF et LONG — date limite, facultative.
   dueDate DateTime? @db.Date
+  /// LONG — quand elle a été déclarée terminée. Null : en cours.
+  finishedAt DateTime? @db.Timestamptz
 
   assignmentMode AssignmentMode @default(ANYONE)
   isActive       Boolean        @default(true)

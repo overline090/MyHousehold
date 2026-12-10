@@ -67,14 +67,18 @@ RECAP=$(curl -s -X POST "$BASE/setup/import" -H 'content-type: application/json'
   \"tasks\": [
     {\"title\": \"Sortir les poubelles\", \"rrule\": \"FREQ=WEEKLY;BYDAY=MO\", \"dueTime\": \"19:00\", \"priority\": 1, \"groupId\": \"0195a0c0-0000-7000-8000-000000000001\"},
     {\"title\": \"Vider le lave-vaisselle\", \"rrule\": \"FREQ=DAILY\"},
-    {\"title\": \"Changer le fusible\", \"kind\": \"ONE_OFF\", \"dueDate\": \"2099-11-15\"}
+    {\"title\": \"Changer le fusible\", \"kind\": \"ONE_OFF\", \"dueDate\": \"2099-11-15\"},
+    {\"title\": \"Rénover la terrasse\", \"kind\": \"LONG\", \"startsOn\": \"2026-03-01\", \"dueDate\": \"2099-06-30\", \"workedAt\": [\"2026-03-01T09:00:00.000Z\", \"2026-03-02T09:00:00.000Z\"]}
   ],
-  \"backgroundTasks\": [{\"title\": \"Changer les draps\", \"maxIntervalSeconds\": 1209600, \"lastDoneAt\": \"2026-01-10T09:00:00.000Z\"}]
+  \"backgroundTasks\": [
+    {\"title\": \"Changer les draps\", \"maxIntervalSeconds\": 1209600, \"lastDoneAt\": \"2026-01-10T09:00:00.000Z\"},
+    {\"title\": \"Filtre de la hotte\", \"maxIntervalSeconds\": 7776000, \"startsOn\": \"2099-03-01\"}
+  ]
 }")
-check "l'import récapitule ce qui a été repris" "1 2 1 1" \
+check "l'import récapitule ce qui a été repris" "1 2 1 1 2" \
   "$(echo "$RECAP" | py "
 import json,sys
-d = json.load(sys.stdin)['imported']; print(d['groups'], d['tasks'], d['oneOffTasks'], d['backgroundTasks'])")"
+d = json.load(sys.stdin)['imported']; print(d['groups'], d['tasks'], d['oneOffTasks'], d['longTasks'], d['backgroundTasks'])")"
 status -X POST "$BASE/setup/import" -H 'content-type: application/json' \
   -d '{"code":"ZZZZ-ZZZZ","householdName":"M","tasks":[{"title":"Sans règle"}]}' > /dev/null
 check "une tâche récurrente sans règle est refusée" "VALIDATION_FAILED" "$(code_erreur)"
@@ -132,12 +136,18 @@ check "leurs échéances sont déjà matérialisées" "yes" \
   "$(curl -s "$API/occurrences?from=$(py "import datetime; print(datetime.date.today().isoformat())")&to=$(py "import datetime; print((datetime.date.today()+datetime.timedelta(days=14)).isoformat())")" \
     -H "authorization: Bearer $TOKEN" | py "
 import json,sys; print('yes' if json.load(sys.stdin)['data'] else 'aucune')")"
-check "le compteur du téléphone est devenu une tâche de fond" "1" \
+check "les compteurs du téléphone sont devenus des tâches de fond" "2" \
   "$(curl -s "$API/tasks?kind=BACKGROUND" -H "authorization: Bearer $TOKEN" | py "
 import json,sys; print(len(json.load(sys.stdin)))")"
 check "elle garde sa dernière fois" "2026-01-10T09:00:00.000Z" \
   "$(curl -s "$API/tasks?kind=BACKGROUND" -H "authorization: Bearer $TOKEN" | py "
-import json,sys; print(json.load(sys.stdin)[0]['lastDoneAt'])")"
+import json,sys; print(next(t for t in json.load(sys.stdin) if t['title'] == 'Changer les draps')['lastDoneAt'])")"
+check "l'autre attend son jour de début" "2099-03-01 NOT_STARTED" \
+  "$(curl -s "$API/tasks?kind=BACKGROUND" -H "authorization: Bearer $TOKEN" | py "
+import json,sys; t = next(t for t in json.load(sys.stdin) if t['title'] == 'Filtre de la hotte'); print(t['startsOn'], t['state'])")"
+check "la tâche longue arrive avec ses jours de travail" "2026-03-01 2099-06-30 2" \
+  "$(curl -s "$API/tasks?kind=LONG" -H "authorization: Bearer $TOKEN" | py "
+import json,sys; t = json.load(sys.stdin)[0]; print(t['startsOn'], t['dueDate'], t['workedDays'])")"
 check "la tâche ponctuelle arrive avec sa date limite" "2099-11-15" \
   "$(curl -s "$API/tasks?kind=ONE_OFF" -H "authorization: Bearer $TOKEN" | py "
 import json,sys; print(json.load(sys.stdin)[0]['dueDate'])")"

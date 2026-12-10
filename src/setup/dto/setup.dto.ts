@@ -109,18 +109,40 @@ export class ImportedTaskDto {
   description?: string;
 
   @ApiPropertyOptional({
-    enum: ['SCHEDULED', 'ONE_OFF'],
+    enum: ['SCHEDULED', 'ONE_OFF', 'LONG'],
     description: 'SCHEDULED par défaut. Les tâches de fond ont leur propre liste.',
   })
   @IsOptional()
-  @IsIn(['SCHEDULED', 'ONE_OFF'])
-  kind?: 'SCHEDULED' | 'ONE_OFF';
+  @IsIn(['SCHEDULED', 'ONE_OFF', 'LONG'])
+  kind?: 'SCHEDULED' | 'ONE_OFF' | 'LONG';
+
+  @ApiPropertyOptional({ description: 'Tâche longue : son jour de début.' })
+  @IsOptional()
+  @IsDateString()
+  startsOn?: string;
+
+  @ApiPropertyOptional({ description: 'Tâche longue : quand elle a été terminée.' })
+  @IsOptional()
+  @IsDateString()
+  finishedAt?: string;
+
+  @ApiPropertyOptional({
+    description: 'Tâche longue : les jours de travail notés sur le téléphone.',
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(1000)
+  @IsDateString({}, { each: true })
+  workedAt?: string[];
 
   @ApiPropertyOptional({
     example: 'FREQ=WEEKLY;BYDAY=MO',
     description: 'Exigée pour une tâche récurrente.',
   })
-  @ValidateIf((tache: ImportedTaskDto) => tache.kind !== 'ONE_OFF')
+  @ValidateIf(
+    (tache: ImportedTaskDto) => tache.kind !== 'ONE_OFF' && tache.kind !== 'LONG',
+  )
   @IsString()
   @Length(1, 500)
   rrule?: string;
@@ -198,6 +220,11 @@ export class ImportedBackgroundTaskDto {
   @IsOptional()
   @IsDateString()
   lastDoneAt?: string;
+
+  @ApiPropertyOptional({ description: 'Son jour de début : avant, elle attend.' })
+  @IsOptional()
+  @IsDateString()
+  startsOn?: string;
 }
 
 export class ImportedAppointmentDto {

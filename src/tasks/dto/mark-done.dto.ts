@@ -25,3 +25,22 @@ export class MarkDoneDto {
   @Length(0, 500)
   note?: string;
 }
+
+/** Changer la note d'une saisie du journal. */
+export class NoteSaisieDto {
+  @ApiPropertyOptional({ nullable: true, description: 'Vide ou null : plus de note.' })
+  @IsOptional()
+  @IsString()
+  @Length(0, 500)
+  note?: string | null;
+}
+
+/** Terminer une tâche longue. */
+export class TerminerDto {
+  @ApiPropertyOptional({
+    description: 'Quand elle a été finie ; maintenant par défaut. Jamais dans le futur.',
+  })
+  @IsOptional()
+  @IsDateString()
+  finishedAt?: string;
+}

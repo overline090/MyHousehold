@@ -7,6 +7,8 @@
 export const BackgroundState = {
   /** Aucune complétion : l'action n'a jamais été faite. */
   NEVER_DONE: 'NEVER_DONE',
+  /** Sa date de début n'est pas arrivée : elle attend sans rien compter. */
+  NOT_STARTED: 'NOT_STARTED',
   OK: 'OK',
   DUE_SOON: 'DUE_SOON',
   OVERDUE: 'OVERDUE',
@@ -29,11 +31,43 @@ export function deriveBackgroundState(params: {
   /** Fraction de l'intervalle à partir de laquelle on prévient. */
   warnRatio: number;
   now: Date;
+  /**
+   * Le début de son jour de départ, au fuseau du foyer. Avant, elle attend ;
+   * ensuite, jamais faite, son délai court depuis ce jour-là.
+   */
+  startsAt?: Date | null;
 }): BackgroundStateInfo {
   const { lastDoneAt, maxIntervalSeconds, warnRatio, now } = params;
+  const startsAt = params.startsAt ?? null;
 
   if (!lastDoneAt) {
-    return { status: BackgroundState.NEVER_DONE, elapsedSeconds: null, nextDueAt: null };
+    if (!startsAt) {
+      return {
+        status: BackgroundState.NEVER_DONE,
+        elapsedSeconds: null,
+        nextDueAt: null,
+      };
+    }
+    const nextDueAt =
+      maxIntervalSeconds === null
+        ? null
+        : new Date(startsAt.getTime() + maxIntervalSeconds * 1000);
+    if (now.getTime() < startsAt.getTime()) {
+      return { status: BackgroundState.NOT_STARTED, elapsedSeconds: null, nextDueAt };
+    }
+    if (maxIntervalSeconds === null) {
+      return {
+        status: BackgroundState.NEVER_DONE,
+        elapsedSeconds: null,
+        nextDueAt: null,
+      };
+    }
+    const depuis = (now.getTime() - startsAt.getTime()) / 1000;
+    return {
+      status: etatSelon(depuis, maxIntervalSeconds, warnRatio),
+      elapsedSeconds: null,
+      nextDueAt,
+    };
   }
 
   // Une complétion peut être déclarée dans le passé, jamais dans le
@@ -49,14 +83,19 @@ export function deriveBackgroundState(params: {
   }
 
   const nextDueAt = new Date(lastDoneAt.getTime() + maxIntervalSeconds * 1000);
-  const warnAfter = maxIntervalSeconds * warnRatio;
+  return {
+    status: etatSelon(elapsedSeconds, maxIntervalSeconds, warnRatio),
+    elapsedSeconds,
+    nextDueAt,
+  };
+}
 
-  const status =
-    elapsedSeconds >= maxIntervalSeconds
-      ? BackgroundState.OVERDUE
-      : elapsedSeconds >= warnAfter
-        ? BackgroundState.DUE_SOON
-        : BackgroundState.OK;
-
-  return { status, elapsedSeconds, nextDueAt };
+function etatSelon(
+  ecoule: number,
+  maxIntervalSeconds: number,
+  warnRatio: number,
+): BackgroundStateValue {
+  if (ecoule >= maxIntervalSeconds) return BackgroundState.OVERDUE;
+  if (ecoule >= maxIntervalSeconds * warnRatio) return BackgroundState.DUE_SOON;
+  return BackgroundState.OK;
 }
