@@ -127,10 +127,6 @@
         <span class="pt"></span> pesées <span class="tr"></span> moyenne sur 4 pesées
         {#if forme}<span class="zone"></span> poids de forme{/if}
       </p>
-      {#if valeurImc !== null}
-        <!-- La réglette des catégories de l'IMC, sous la courbe : où j'en suis, et mon objectif en pointillés. -->
-        <JaugeImc valeur={valeurImc} vise={imcVise} />
-      {/if}
       {#if derniere}
         <p class="muet">Dernière : {kg(derniere.kg)} {quand(derniere.at)}{derniere.source === 'HEALTH_CONNECT' ? ', par Health Connect' : ''}</p>
       {/if}
@@ -149,6 +145,8 @@
           <strong class="imc" style:color={cat.couleur}>{nombre(valeurImc)}</strong>
           <span class="pastille-imc" style:--couleur={cat.couleur}>{corpulenceEnClair(valeurImc)}</span>
         </p>
+        <!-- Sur ordinateur, la réglette est dans la carte IMC ; sur téléphone, sous la courbe de l'IMC. -->
+        <div class="sur-ordinateur"><JaugeImc valeur={valeurImc} vise={imcVise} /></div>
         <p class="muet">{kg(semaine!)} pour {(taille! / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} m</p>
         {#if forme}
           <p>
@@ -206,6 +204,9 @@
         bandes={bandesImc}
         hauteur={220}
       />
+      {#if valeurImc !== null}
+        <div class="sur-telephone"><JaugeImc valeur={valeurImc} vise={imcVise} /></div>
+      {/if}
       <p class="muet petit">
         Calculé sur la moyenne des 4 dernières pesées{(vue.heights ?? []).length ? ', avec la taille mesurée à ce moment-là' : ''}.
       </p>
@@ -252,6 +253,17 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+  }
+  .sur-telephone {
+    display: none;
+  }
+  @media (max-width: 600px) {
+    .sur-ordinateur {
+      display: none;
+    }
+    .sur-telephone {
+      display: block;
+    }
   }
   .sous-poids {
     margin-top: 6px;
