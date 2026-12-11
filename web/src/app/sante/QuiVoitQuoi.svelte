@@ -109,7 +109,7 @@
   <h4>Health Connect</h4>
   <p class="muet">
     Sur Android, l’app peut échanger avec Health Connect : hydratation (lire et écrire), poids (lire et écrire), taille (lire). Rien
-    d’autre. Le tour de taille n’a pas d’équivalent dans Health Connect : il reste ici. Cela se règle dans l’app.
+    d’autre. Cela se règle dans l’app.
   </p>
   {#if erreur}<div class="encadre alerte">{erreur}</div>{/if}
   <div class="boutons"><button class="primaire" onclick={() => { onFait(); onFermer(); }}>Fermer</button></div>

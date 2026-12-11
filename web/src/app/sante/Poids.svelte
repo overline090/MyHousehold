@@ -35,9 +35,6 @@
   const derniere = $derived(pesees.at(-1) ?? null);
   const semaine = $derived(moyenneDeLaSemaine(pesees, maintenant) ?? derniere?.kg ?? null);
   const evolution = $derived(recentes.length > 1 && semaine !== null ? semaine - recentes[0].kg : null);
-  const tailles = $derived(pesees.filter((p) => p.waistCm !== null));
-  const tourDeTaille = $derived(tailles.at(-1) ?? null);
-  const ecartTaille = $derived(tailles.length > 1 && tourDeTaille ? tourDeTaille.waistCm! - tailles[0].waistCm! : null);
 
   /** L'IMC, le poids de forme : il faut avoir déclaré son sexe et sa taille, et être adulte. */
   const declare = $derived(!!vue.heightCm && !!vue.sex);
@@ -161,10 +158,7 @@
           </p>
         {/if}
         {#if vue.sporty}
-          <div class="encadre douce">Avec du sport régulier, l’IMC ne distingue pas le muscle de la graisse : le tour de taille en dit plus.</div>
-        {/if}
-        {#if tourDeTaille}
-          <p>Tour de taille : <strong>{tourDeTaille.waistCm} cm</strong>{#if ecartTaille}&nbsp;<span class="muet">({ecartTaille > 0 ? '+' : '−'} {Math.abs(ecartTaille)} cm)</span>{/if}</p>
+          <div class="encadre douce">Avec du sport régulier, l’IMC ne distingue pas le muscle de la graisse : il peut surestimer la corpulence.</div>
         {/if}
         <p class="muet petit">Des repères pour un adulte, pas un avis médical.</p>
       </section>

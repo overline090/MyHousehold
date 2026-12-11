@@ -124,7 +124,7 @@
       </fieldset>
     {/if}
     <label class="bascule">
-      <span>Je fais du sport régulièrement<br /><small class="muet">L’IMC est alors à lire avec le tour de taille.</small></span>
+      <span>Je fais du sport régulièrement<br /><small class="muet">L’IMC ne distingue pas le muscle de la graisse : à lire avec prudence.</small></span>
       <input type="checkbox" bind:checked={sportif} />
     </label>
     <div class="encadre douce verrou">
