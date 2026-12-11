@@ -166,7 +166,16 @@ export class CreateGroupDto {
   position?: number;
 }
 
-export class UpdateGroupDto extends PartialType(OmitType(CreateGroupDto, ['id', 'boardId'] as const)) {}
+export class UpdateGroupDto extends PartialType(OmitType(CreateGroupDto, ['id', 'boardId'] as const)) {
+  // Le téléphone envoie le groupe entier, tableau compris, à la modification
+  // comme à la création (il modifie d'abord, puis crée si le serveur répond
+  // 404). Refusé, ce champ faisait échouer les deux : aucun groupe créé ou
+  // modifié sur le téléphone n'arrivait au serveur.
+  @ApiPropertyOptional({ description: 'Le tableau du groupe, tel quel : un groupe ne change pas de tableau.' })
+  @IsOptional()
+  @IsUUID()
+  boardId?: string;
+}
 
 export class AdjustDto {
   @ApiProperty({ example: -1, description: 'Ce qui entre (+) ou sort (−).' })

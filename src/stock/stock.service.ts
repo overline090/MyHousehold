@@ -367,7 +367,10 @@ export class StockService {
   }
 
   async updateGroup(id: string, dto: UpdateGroupDto) {
-    await this.requireGroup(id);
+    const groupe = await this.requireGroup(id);
+    if (dto.boardId && dto.boardId !== groupe.boardId) {
+      throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, 'Un groupe ne change pas de tableau.');
+    }
     return this.prisma.stockGroup.update({
       where: { id },
       data: { name: dto.name?.trim(), color: dto.color, position: dto.position },
