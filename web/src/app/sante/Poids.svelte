@@ -100,7 +100,15 @@
   <section class="carte">
     {#if semaine !== null}
       <div class="chiffres">
-        <div><span class="muet">Moyenne de la semaine</span><strong>{kg(semaine)}</strong></div>
+        <div>
+          <span class="muet">Moyenne de la semaine</span><strong>{kg(semaine)}</strong>
+          {#if valeurImc !== null}
+            <!-- La corpulence, sous le poids actuel -->
+            <span class="pastille-imc sous-poids" style:--couleur={categorieImc(valeurImc).couleur}>
+              {corpulenceEnClair(valeurImc)} · IMC {nombre(valeurImc)}
+            </span>
+          {/if}
+        </div>
         {#if vue.targetKg && !mineur}<div><span class="muet">Objectif</span><strong>{kg(vue.targetKg, 1)}</strong></div>{/if}
         {#if evolution !== null}
           <div><span class="muet">En 3 mois</span><strong>{evolution > 0 ? '+ ' : evolution < 0 ? '− ' : ''}{kg(Math.abs(evolution))}</strong></div>
@@ -119,6 +127,10 @@
         <span class="pt"></span> pesées <span class="tr"></span> moyenne sur 4 pesées
         {#if forme}<span class="zone"></span> poids de forme{/if}
       </p>
+      {#if valeurImc !== null}
+        <!-- La réglette des catégories de l'IMC, sous la courbe : où j'en suis, et mon objectif en pointillés. -->
+        <JaugeImc valeur={valeurImc} vise={imcVise} />
+      {/if}
       {#if derniere}
         <p class="muet">Dernière : {kg(derniere.kg)} {quand(derniere.at)}{derniere.source === 'HEALTH_CONNECT' ? ', par Health Connect' : ''}</p>
       {/if}
@@ -137,7 +149,6 @@
           <strong class="imc" style:color={cat.couleur}>{nombre(valeurImc)}</strong>
           <span class="pastille-imc" style:--couleur={cat.couleur}>{corpulenceEnClair(valeurImc)}</span>
         </p>
-        <JaugeImc valeur={valeurImc} vise={imcVise} />
         <p class="muet">{kg(semaine!)} pour {(taille! / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} m</p>
         {#if forme}
           <p>
@@ -240,6 +251,10 @@
   .chiffres div {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
+  }
+  .sous-poids {
+    margin-top: 6px;
   }
   .chiffres strong {
     font-size: 24px;
