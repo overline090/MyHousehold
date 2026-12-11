@@ -149,7 +149,7 @@ export class ImportedTaskDto {
 
   @ApiPropertyOptional({
     example: '2026-11-15',
-    description: 'Date limite d’une tâche ponctuelle.',
+    description: 'Date limite d’une tâche ponctuelle ou longue.',
   })
   @IsOptional()
   @IsDateString()

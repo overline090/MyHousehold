@@ -507,7 +507,9 @@ export class SetupService implements OnModuleInit {
               ? TaskKind.ONE_OFF
               : TaskKind.SCHEDULED,
           rrule: ponctuelle || longue ? null : task.rrule,
-          dueTime: longue ? null : (task.dueTime ?? null),
+          // Une heure limite ne vaut qu'avec une date limite.
+          dueTime:
+            (ponctuelle || longue) && !task.dueDate ? null : (task.dueTime ?? null),
           dueDate: (ponctuelle || longue) && task.dueDate ? new Date(task.dueDate) : null,
           startsOn: longue && task.startsOn ? new Date(task.startsOn) : null,
           finishedAt: longue && task.finishedAt ? new Date(task.finishedAt) : null,

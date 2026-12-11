@@ -747,8 +747,9 @@ Toutes répondent :
 | `400 PAIRING_INVALID` | Code d'appariement inconnu, expiré, ou déjà utilisé |
 
 `POST /setup/import` reprend le foyer d'un téléphone utilisé sans serveur : nom et fuseau,
-**groupes** (`groups`), tâches **récurrentes** et **ponctuelles** (`tasks`, `kind` =
-`SCHEDULED` ou `ONE_OFF` avec `dueDate`), tâches **de fond** (`backgroundTasks`, avec
+**groupes** (`groups`), tâches **récurrentes**, **ponctuelles** et **longues** (`tasks`,
+`kind` = `SCHEDULED`, `ONE_OFF` ou `LONG` avec `dueDate` ; `dueTime`, l'heure limite,
+n'est gardée qu'avec une `dueDate`), tâches **de fond** (`backgroundTasks`, avec
 `lastDoneAt` pour ne pas repartir à « jamais faite ») et rendez-vous. Les identifiants
 du téléphone sont conservés, les tâches gardent leur groupe.
 
