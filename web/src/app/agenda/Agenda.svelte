@@ -25,6 +25,7 @@
     scheduledFor: string | null;
     dueAt: string | null;
     status: string;
+    priority: number;
     assignee: { id: string; firstName: string } | null;
   }
   type Vue = 'mois' | 'semaine' | 'jour' | 'liste';
@@ -123,6 +124,33 @@
     return m?.avatarColor ?? 'var(--accent)';
   }
 
+  /** Quatre niveaux de couleur suffisent pour lire un mois : urgente, haute (haute et très haute), normale, basse. */
+  const NIVEAUX = [
+    { nom: 'urgente', pluriel: 'urgentes', couleur: 'var(--rouge)', min: 3 },
+    { nom: 'haute', pluriel: 'hautes', couleur: 'var(--alerte)', min: 1 },
+    { nom: 'normale', pluriel: 'normales', couleur: 'var(--accent)', min: 0 },
+    { nom: 'basse', pluriel: 'basses', couleur: 'var(--gris)', min: -Infinity },
+  ];
+
+  function niveauDe(priorite: number) {
+    return NIVEAUX.find((n) => priorite >= n.min)!;
+  }
+
+  /** Les tâches d'un jour, la plus prioritaire d'abord. */
+  function tachesTriees(j: string): EcheanceDuJour[] {
+    return [...du(j).taches].sort((a, b) => b.priority - a.priority);
+  }
+
+  /** « 5 tâches : 1 urgente, 4 normales » : la même chose que les points, en mots. */
+  function resumeDesTaches(taches: EcheanceDuJour[]): string {
+    if (!taches.length) return '';
+    const detail = NIVEAUX.map((n) => {
+      const nb = taches.filter((o) => niveauDe(o.priority) === n).length;
+      return nb ? `${nb} ${nb > 1 ? n.pluriel : n.nom}` : '';
+    }).filter(Boolean);
+    return `${taches.length} tâche${taches.length > 1 ? 's' : ''} : ${detail.join(', ')}`;
+  }
+
   function precedent() {
     choisi = vue === 'mois' ? decalerMois(choisi, -1) : decaler(choisi, vue === 'semaine' ? -7 : vue === 'liste' ? -42 : -1);
   }
@@ -175,7 +203,7 @@
         {@const o = e.o}
         <button class="element tache" onclick={() => (tacheOuverte = o.taskId)}>
           <span class="heure">{e.cleTri === '99' ? 'Journée' : e.cleTri}</span>
-          <span class="trait gris"></span>
+          <span class="trait" style:background={niveauDe(o.priority).couleur}></span>
           <span class="quoi">
             <b class:faite={o.status === 'DONE'}>{o.title}</b>
             <span class="muet">Tâche{o.assignee ? ` — ${o.assignee.firstName}` : ''}{o.status === 'DONE' ? ' · faite' : ''}</span>
@@ -216,26 +244,49 @@
         <div class="semaine" role="row">
           {#each semaine as j (j)}
             {@const contenu = du(j)}
-            {@const elements = [...contenu.rdv.map((r) => ({ cle: r.appointmentId + r.startAt, texte: r.title, couleur: couleurDe(r), tache: false })), ...contenu.taches.map((o) => ({ cle: o.id, texte: o.title, couleur: '', tache: true }))]}
+            {@const elements = contenu.rdv.map((r) => ({ cle: r.appointmentId + r.startAt, texte: r.title, couleur: couleurDe(r) }))}
+            {@const taches = tachesTriees(j)}
             <button
               class="case"
               role="gridcell"
               class:autre={j.slice(0, 7) !== choisi.slice(0, 7)}
               class:choisi={j === choisi}
               aria-selected={j === choisi}
-              aria-label={jourEnClair(j)}
+              aria-label={[jourEnClair(j), resumeDesTaches(taches)].filter(Boolean).join(', ')}
               onclick={() => (choisi = j)}
               ondblclick={() => peutGerer && (fiche = { id: null, jour: j })}
             >
               <span class="numero" class:aujourdhui={j === aujourdHui}>{Number(j.slice(8))}</span>
               {#each elements.slice(0, 3) as e (e.cle)}
-                <span class="puce" class:tache={e.tache} style:--couleur={e.couleur}>{e.texte}</span>
+                <span class="puce" style:--couleur={e.couleur}>{e.texte}</span>
               {/each}
               {#if elements.length > 3}<span class="plus">+{elements.length - 3}</span>{/if}
+              <!-- Les tâches : un point par tâche, à la couleur de sa priorité ; au-delà de quatre, une barre à la couleur de la plus prioritaire. -->
+              {#if taches.length > 4}
+                <span
+                  class="barre-taches"
+                  class:faites={taches.every((o) => o.status === 'DONE')}
+                  style:--couleur={niveauDe(taches[0].priority).couleur}
+                  title={resumeDesTaches(taches)}
+                ></span>
+              {:else if taches.length}
+                <span class="points" title={resumeDesTaches(taches)}>
+                  {#each taches as o (o.id)}
+                    <span class="point" class:faite={o.status === 'DONE'} style:--couleur={niveauDe(o.priority).couleur}></span>
+                  {/each}
+                </span>
+              {/if}
             </button>
           {/each}
         </div>
       {/each}
+      <div class="legende" aria-hidden="true">
+        <span>Tâches :</span>
+        {#each NIVEAUX as n (n.nom)}
+          <span><span class="point" style:--couleur={n.couleur}></span>{n.nom[0].toUpperCase() + n.nom.slice(1)}</span>
+        {/each}
+        <span><span class="point faite" style:--couleur="var(--gris)"></span>Faite</span>
+      </div>
     </div>
     <aside class="jour-choisi">
       <h3>{jourEnClair(choisi)}</h3>
@@ -430,10 +481,52 @@
     background: color-mix(in srgb, var(--couleur, var(--accent)) 14%, transparent);
   }
 
-  .puce.tache {
+  .points {
+    margin-top: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 2px 2px 0;
+  }
+
+  .point {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--couleur);
+  }
+
+  /* Une tâche faite : le point se vide. */
+  .point.faite {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--couleur);
+  }
+
+  .barre-taches {
+    margin-top: auto;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--couleur);
+  }
+
+  .barre-taches.faites {
+    opacity: 0.35;
+  }
+
+  .legende {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    padding: 10px;
+    font-size: 12px;
     color: var(--gris);
-    background: var(--surface-douce);
-    font-weight: 500;
+  }
+
+  .legende > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
 
   .plus {
@@ -490,10 +583,6 @@
     width: 3px;
     align-self: stretch;
     border-radius: 2px;
-  }
-
-  .element .trait.gris {
-    background: var(--trait-net);
   }
 
   .quoi {
@@ -569,6 +658,17 @@
       font-size: 0;
       height: 6px;
       padding: 0;
+    }
+
+    /* Quatre points doivent tenir dans une case de téléphone. */
+    .points {
+      gap: 2px;
+      padding: 0;
+    }
+
+    .point {
+      width: 6px;
+      height: 6px;
     }
 
     .outils h2 {
