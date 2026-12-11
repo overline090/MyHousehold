@@ -1,6 +1,8 @@
 <script lang="ts">
   import { ApiError } from '../../lib/api';
   import Icone from '../../lib/Icone.svelte';
+  import { aller } from '../../lib/route.svelte';
+  import { session } from '../../lib/session.svelte';
   import { changerProfil, corpulence, imc, kg, poidsMinimum, semainesPourAtteindre, type ProfilSante } from '../../lib/sante';
   import Fenetre from './Fenetre.svelte';
 
@@ -20,6 +22,10 @@
   let rythme = $state(profil.pace);
   // svelte-ignore state_referenced_locally
   let sportif = $state(profil.sporty);
+  // svelte-ignore state_referenced_locally
+  let suivreTaille = $state(profil.heightTracking);
+  /** Le suivi de taille demande le sexe et la taille déclarés. */
+  const peutSuivre = $derived(!!profil.sex && !!taille);
   let erreur = $state<string | null>(null);
 
   const minimum = $derived(taille ? poidsMinimum(taille) : null);
@@ -37,11 +43,10 @@
   async function enregistrer(e: SubmitEvent) {
     e.preventDefault();
     try {
-      await changerProfil(
-        profil.minor
-          ? { heightCm: taille, sporty: sportif }
-          : { heightCm: taille, targetKg: vise, pace: rythme, sporty: sportif },
-      );
+      const reglages = { heightCm: taille, sporty: sportif, heightTracking: suivreTaille && peutSuivre };
+      await changerProfil(profil.minor ? reglages : { ...reglages, targetKg: vise, pace: rythme });
+      // La taille est celle du compte : Mon compte la montre aussitôt.
+      if (session.utilisateur) session.utilisateur.heightCm = taille;
       onFait();
     } catch (err) {
       erreur = err instanceof ApiError ? err.message : 'Le serveur ne répond pas.';
@@ -49,11 +54,25 @@
   }
 </script>
 
-<Fenetre titre="Objectif de poids" {onFermer}>
+<Fenetre titre="Poids, taille et objectif" {onFermer}>
   <form class="pile" onsubmit={enregistrer}>
-    <label class="champ">Taille (cm)
-      <input type="number" min="50" max="250" step="1" bind:value={taille} />
+    <label class="champ">Taille (cm) <span class="muet">la même que dans Mon compte</span>
+      <input type="number" min="40" max="250" step="1" bind:value={taille} />
     </label>
+    <label class="bascule">
+      <span>
+        Suivre ma taille<br />
+        <small class="muet">
+          {peutSuivre
+            ? 'Des mesures datées et leur courbe, dans un onglet Taille.'
+            : `Indiquez d’abord votre ${!profil.sex ? 'sexe' : 'taille'} dans Mon compte.`}
+        </small>
+      </span>
+      <input type="checkbox" bind:checked={suivreTaille} disabled={!peutSuivre} />
+    </label>
+    {#if !profil.sex}
+      <button type="button" class="lien gauche" onclick={() => aller('/profil')}>Ouvrir Mon compte</button>
+    {/if}
     {#if !profil.minor}
       <label class="champ">Poids visé (kg)
         <input type="number" min="20" max="300" step="0.1" bind:value={vise} />
@@ -83,6 +102,18 @@
 </Fenetre>
 
 <style>
+  .lien {
+    min-height: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .gauche {
+    align-self: flex-start;
+  }
   .verrou {
     display: flex;
     gap: 10px;

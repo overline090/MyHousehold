@@ -25,6 +25,10 @@ export interface UserSummary {
   firstName: string;
   lastName: string;
   birthDate: Date | null;
+  /** HOMME | FEMME, facultatif. */
+  sex: string | null;
+  /** En cm, facultative. */
+  heightCm: number | null;
   avatarUrl: string | null;
   status: { id: string; name: string };
   rights: Right[];
@@ -43,6 +47,8 @@ const SELECTION_COMPTE = {
   firstName: true,
   lastName: true,
   birthDate: true,
+  sex: true,
+  heightCm: true,
   avatarPath: true,
   status: { select: { id: true, name: true, rights: true } },
 } satisfies Prisma.UserSelect;
@@ -53,6 +59,8 @@ type CompteSelectionne = {
   firstName: string;
   lastName: string;
   birthDate: Date | null;
+  sex: string | null;
+  heightCm: number | null;
   avatarPath: string | null;
   status: { id: string; name: string; rights: Right[] };
 };
@@ -236,6 +244,8 @@ export class AuthService {
       firstName: user.firstName,
       lastName: user.lastName,
       birthDate: user.birthDate,
+      sex: user.sex,
+      heightCm: user.heightCm,
       avatarUrl: user.avatarPath ? `/api/v1/users/${user.id}/avatar` : null,
       status: { id: user.status.id, name: user.status.name },
       rights: user.status.rights,

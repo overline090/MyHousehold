@@ -13,6 +13,9 @@
     type VueDeQuelquun,
   } from '../../lib/sante';
   import Boire from './Boire.svelte';
+  import Mesurer from './Mesurer.svelte';
+  import Taille from './Taille.svelte';
+  import { changerProfil } from '../../lib/sante';
   import EditeurRappel from './EditeurRappel.svelte';
   import ObjectifPoids from './ObjectifPoids.svelte';
   import Peser from './Peser.svelte';
@@ -26,7 +29,7 @@
    * siens ; ceux des autres seulement s'ils les partagent, ou pour un
    * enfant que l'on suit — en lecture seule.
    */
-  type Onglet = 'boire' | 'poids' | 'sport';
+  type Onglet = 'boire' | 'poids' | 'taille' | 'sport';
 
   let onglet = $state<Onglet>(lireOnglet());
   let profil = $state<ProfilSante | null>(null);
@@ -35,7 +38,7 @@
   let qui = $state<string | null>(null);
   let erreur = $state<string | null>(null);
   let maintenant = $state(new Date());
-  let fenetre = $state<'reglages' | 'objectif' | 'peser' | 'confidentialite' | 'rappel' | null>(null);
+  let fenetre = $state<'reglages' | 'objectif' | 'peser' | 'mesurer' | 'confidentialite' | 'rappel' | null>(null);
   let rappelOuvert = $state<RappelSport | null>(null);
 
   const fuseau = $derived(session.foyer?.timezone ?? 'Europe/Paris');
@@ -47,6 +50,8 @@
       [
         { id: 'boire', libelle: 'Boire', ok: !!vue?.drinks },
         { id: 'poids', libelle: 'Poids', ok: !!vue?.weight && poidsPermis },
+        // Le suivi de taille, une fois activé (Poids › réglages).
+        { id: 'taille', libelle: 'Taille', ok: !!vue?.weight?.heightTracking && poidsPermis },
         { id: 'sport', libelle: 'Sport', ok: !!vue?.sport },
       ] as const
     ).filter((o) => o.ok),
@@ -55,7 +60,7 @@
 
   function lireOnglet(): Onglet {
     const o = new URLSearchParams(window.location.search).get('onglet');
-    return o === 'poids' || o === 'sport' ? o : 'boire';
+    return o === 'poids' || o === 'taille' || o === 'sport' ? o : 'boire';
   }
 
   function choisir(o: Onglet) {
@@ -125,8 +130,8 @@
   {#if ongletVu !== 'sport'}
     <button
       class="icone-seule"
-      title={ongletVu === 'boire' ? 'Réglages de Boire' : 'Objectif de poids'}
-      aria-label={ongletVu === 'boire' ? 'Réglages de Boire' : 'Objectif de poids'}
+      title={ongletVu === 'boire' ? 'Réglages de Boire' : 'Poids, taille et objectif'}
+      aria-label={ongletVu === 'boire' ? 'Réglages de Boire' : 'Poids, taille et objectif'}
       onclick={() => (fenetre = ongletVu === 'boire' ? 'reglages' : 'objectif')}
     >
       <Icone nom="reglage" taille={20} />
@@ -163,7 +168,19 @@
     {#if ongletVu === 'boire' && vue.drinks}
       <Boire vue={vue.drinks} {moi} {fuseau} {maintenant} onChange={charger} />
     {:else if ongletVu === 'poids' && vue.weight}
-      <Poids vue={vue.weight} mineur={vue.minor} {moi} {maintenant} onPeser={() => (fenetre = 'peser')} />
+      <Poids
+        vue={vue.weight}
+        mineur={vue.minor}
+        {moi}
+        {maintenant}
+        onPeser={() => (fenetre = 'peser')}
+        onViser={async (kg) => {
+          await changerProfil({ targetKg: kg }).catch(() => {});
+          void charger();
+        }}
+      />
+    {:else if ongletVu === 'taille' && vue.weight}
+      <Taille vue={vue.weight} {moi} {maintenant} onMesurer={() => (fenetre = 'mesurer')} onChange={charger} />
     {:else if ongletVu === 'sport' && vue.sport}
       <Sport
         rappels={vue.sport}
@@ -193,6 +210,8 @@
     onFermer={fermer}
     onFait={fait}
   />
+{:else if fenetre === 'mesurer'}
+  <Mesurer derniere={vue?.weight?.heights?.at(-1)?.cm ?? vue?.weight?.heightCm ?? null} onFermer={fermer} onFait={fait} />
 {:else if fenetre === 'peser'}
   <Peser dernier={vue?.weight?.weighings.at(-1)?.kg ?? null} onFermer={fermer} onFait={fait} />
 {:else if fenetre === 'rappel'}
@@ -230,6 +249,18 @@
     border: none;
     border-radius: 0;
     min-width: 96px;
+  }
+  /* Quatre onglets sur un téléphone : ils se partagent la largeur. */
+  @media (max-width: 600px) {
+    .seg {
+      display: flex;
+      align-self: stretch;
+    }
+    .seg button {
+      flex: 1;
+      min-width: 0;
+      padding: 0 4px;
+    }
   }
   .seg button + button {
     border-left: 1px solid var(--trait-net);

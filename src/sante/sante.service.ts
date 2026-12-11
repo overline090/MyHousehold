@@ -9,11 +9,13 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { ageLe, estMineur, objectifDuJour, poidsMinimum, prevuCeJour } from './calculs';
 import {
   CreateDrinkDto,
+  CreateHeightDto,
   CreateReminderDto,
   CreateWeighingDto,
   PeriodQuery,
   UpdateChildDto,
   UpdateDrinkDto,
+  UpdateHeightDto,
   UpdateProfileDto,
   UpdateReminderDto,
   UpdateWeighingDto,
@@ -33,6 +35,12 @@ const WEIGHING = {
   source: true,
   updatedAt: true,
 } satisfies Prisma.HealthWeighingSelect;
+const HEIGHT = {
+  id: true,
+  at: true,
+  cm: true,
+  updatedAt: true,
+} satisfies Prisma.HealthHeightSelect;
 const REMINDER = {
   id: true,
   name: true,
@@ -54,6 +62,7 @@ const DEFAUTS = {
   dayEnd: 1260,
   reminderEvery: 90,
   heightCm: null,
+  heightTracking: false,
   targetKg: null,
   pace: 'DOUX',
   sporty: false,
@@ -73,6 +82,10 @@ interface Personne {
   firstName: string;
   lastName: string;
   birthDate: Date | null;
+  /** HOMME | FEMME, déclaré dans Mon compte. */
+  sex: string | null;
+  /** La taille du compte : c'est elle qui compte, plus celle du profil Santé. */
+  heightCm: number | null;
 }
 
 /**
@@ -118,7 +131,14 @@ export class SanteService {
   private async personne(id: string): Promise<Personne> {
     const u = await this.prisma.user.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, firstName: true, lastName: true, birthDate: true },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        birthDate: true,
+        sex: true,
+        heightCm: true,
+      },
     });
     if (!u) throw AppException.notFound('Membre introuvable.');
     return u;
@@ -135,6 +155,7 @@ export class SanteService {
     const age = this.age(moi, jour);
     const mineur = estMineur(age);
     const { followers, childDrinks, childSport, childWeight, ...reglages } = profil;
+    reglages.heightCm = moi.heightCm;
     const suivants = followers.length
       ? await this.prisma.user.findMany({
           where: { id: { in: followers }, deletedAt: null },
@@ -145,6 +166,7 @@ export class SanteService {
       ...reglages,
       // Avant 18 ans : ni objectif de poids ni IMC d'adulte.
       targetKg: mineur ? null : reglages.targetKg,
+      sex: moi.sex,
       age,
       minor: mineur,
       // Ce que ses adultes voient, pour qu'un enfant le sache.
@@ -170,7 +192,7 @@ export class SanteService {
     const defini = Object.fromEntries(
       Object.entries(dto).filter(([, v]) => v !== undefined),
     ) as UpdateProfileDto;
-    const suivant = { ...actuel, ...defini };
+    const suivant = { ...actuel, heightCm: moi.heightCm, ...defini };
     if (
       (dto.dayStart !== undefined || dto.dayEnd !== undefined) &&
       suivant.dayEnd <= suivant.dayStart
@@ -195,7 +217,17 @@ export class SanteService {
         );
       }
     }
-    const data = defini;
+    if (defini.heightTracking && (!moi.sex || !suivant.heightCm)) {
+      throw AppException.badRequest(
+        ErrorCode.VALIDATION_FAILED,
+        'Pour suivre votre taille, indiquez d’abord votre sexe et votre taille dans Mon compte.',
+      );
+    }
+    // La taille vit dans le profil du compte : Santé la lit et l'écrit là.
+    const { heightCm, ...data } = defini;
+    if (heightCm !== undefined) {
+      await this.prisma.user.update({ where: { id: user.id }, data: { heightCm } });
+    }
     await this.prisma.healthProfile.upsert({
       where: { userId: user.id },
       create: { userId: user.id, ...data },
@@ -276,7 +308,7 @@ export class SanteService {
   }
 
   private async mien(
-    table: 'healthDrink' | 'healthWeighing' | 'healthSportReminder',
+    table: 'healthDrink' | 'healthWeighing' | 'healthSportReminder' | 'healthHeight',
     userId: string,
     id: string,
   ) {
@@ -286,7 +318,9 @@ export class SanteService {
         ? await this.prisma.healthDrink.findUnique(ou)
         : table === 'healthWeighing'
           ? await this.prisma.healthWeighing.findUnique(ou)
-          : await this.prisma.healthSportReminder.findUnique(ou);
+          : table === 'healthHeight'
+            ? await this.prisma.healthHeight.findUnique(ou)
+            : await this.prisma.healthSportReminder.findUnique(ou);
     if (!x || x.userId !== userId || x.deletedAt)
       throw AppException.notFound('Introuvable.');
   }
@@ -342,6 +376,72 @@ export class SanteService {
       where: { id },
       data: { deletedAt: this.clock.now() },
     });
+  }
+
+  // ── Taille ────────────────────────────────────────────────────────
+
+  heights(userId: string) {
+    return this.prisma.healthHeight.findMany({
+      where: { userId, deletedAt: null },
+      select: HEIGHT,
+      orderBy: { at: 'asc' },
+    });
+  }
+
+  /** La dernière mesure devient la taille du compte, celle de l'IMC. */
+  private async tailleSelonMesures(userId: string) {
+    const derniere = await this.prisma.healthHeight.findFirst({
+      where: { userId, deletedAt: null },
+      orderBy: { at: 'desc' },
+      select: { cm: true },
+    });
+    if (derniere) {
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { heightCm: Math.round(derniere.cm) },
+      });
+    }
+  }
+
+  async createHeight(userId: string, dto: CreateHeightDto) {
+    const existe = await this.dejaLa(
+      dto.id,
+      async (id) => {
+        const d = await this.prisma.healthHeight.findUnique({
+          where: { id },
+          select: { ...HEIGHT, userId: true },
+        });
+        return d ? { userId: d.userId, r: d } : null;
+      },
+      userId,
+    );
+    if (existe) return existe;
+    const cree = await this.prisma.healthHeight.create({
+      data: { id: dto.id, userId, at: new Date(dto.at), cm: dto.cm },
+      select: HEIGHT,
+    });
+    await this.tailleSelonMesures(userId);
+    return cree;
+  }
+
+  async updateHeight(userId: string, id: string, dto: UpdateHeightDto) {
+    await this.mien('healthHeight', userId, id);
+    const r = await this.prisma.healthHeight.update({
+      where: { id },
+      data: { cm: dto.cm, at: dto.at ? new Date(dto.at) : undefined },
+      select: HEIGHT,
+    });
+    await this.tailleSelonMesures(userId);
+    return r;
+  }
+
+  async deleteHeight(userId: string, id: string) {
+    await this.mien('healthHeight', userId, id);
+    await this.prisma.healthHeight.update({
+      where: { id },
+      data: { deletedAt: this.clock.now() },
+    });
+    await this.tailleSelonMesures(userId);
   }
 
   // ── Rappels de sport ──────────────────────────────────────────────
@@ -506,10 +606,14 @@ export class SanteService {
       weight: v.weight
         ? {
             weighings: await this.weighings(id, {}),
-            // La courbe seulement pour un enfant : ni taille, ni objectif, ni IMC.
-            heightCm: mineur ? null : profil.heightCm,
+            // La courbe seulement pour un enfant : ni objectif ni IMC d'adulte.
+            // Sa taille sert à sa courbe de taille, si elle est suivie.
+            heightCm: mineur && !profil.heightTracking ? null : p.heightCm,
+            sex: p.sex,
             targetKg: mineur ? null : profil.targetKg,
             sporty: profil.sporty,
+            heightTracking: profil.heightTracking,
+            heights: profil.heightTracking ? await this.heights(id) : [],
           }
         : null,
       sport: v.sport ? rappels : null,

@@ -7,6 +7,8 @@ import {
   moyenneDeLaSemaine,
   moyenneGlissante,
   objectifDuJour,
+  poidsIdeal,
+  poidsMaximum,
   poidsMinimum,
   prevuCeJour,
   prochainRappelEau,
@@ -88,6 +90,19 @@ describe('Santé — poids', () => {
   it('ne propose pas de poids visé sous un IMC de 18,5', () => {
     expect(poidsMinimum(180)).toBe(60);
     expect(poidsMinimum(165)).toBe(50.4);
+  });
+
+  it('donne le poids de forme : un IMC de 18,5 à 24,9', () => {
+    expect(poidsMaximum(180)).toBe(80.6);
+    expect(poidsMaximum(165)).toBe(67.7);
+  });
+
+  it('propose un poids selon Lorentz, ramené dans la corpulence normale', () => {
+    expect(poidsIdeal(180, 'HOMME')).toBe(72.5);
+    expect(poidsIdeal(165, 'FEMME')).toBe(59);
+    // Il faut le sexe, et une taille d'adulte.
+    expect(poidsIdeal(180, null)).toBeNull();
+    expect(poidsIdeal(120, 'FEMME')).toBeNull();
   });
 
   it('estime la durée selon le rythme', () => {

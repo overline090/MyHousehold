@@ -15,6 +15,10 @@ export interface Utilisateur {
   firstName: string;
   lastName: string;
   birthDate: string | null;
+  /** HOMME | FEMME : facultatif, requis pour l'IMC et le suivi de taille. */
+  sex?: 'HOMME' | 'FEMME' | null;
+  /** En cm : facultative, requise pour l'IMC et le suivi de taille. */
+  heightCm?: number | null;
   avatarUrl: string | null;
   status: { id: string; name: string };
   rights: string[];

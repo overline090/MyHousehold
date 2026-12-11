@@ -61,13 +61,23 @@ export class UpdateProfileDto {
   @Max(480)
   reminderEvery?: number;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'La taille du compte (user.heightCm) : la même que dans Mon compte.',
+  })
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
   @IsInt()
-  @Min(50)
+  @Min(40)
   @Max(250)
   heightCm?: number | null;
+
+  @ApiPropertyOptional({
+    description: 'Le suivi de taille. Il faut avoir déclaré son sexe et sa taille pour l’activer.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  heightTracking?: boolean;
 
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
@@ -141,6 +151,25 @@ export class CreateWeighingDto {
 
 export class UpdateWeighingDto extends PartialType(
   OmitType(CreateWeighingDto, ['id'] as const),
+) {}
+
+export class CreateHeightDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
+  @ApiProperty() @IsDateString() at!: string;
+
+  @ApiProperty({ example: 152.5 })
+  @IsNumber()
+  @Min(30)
+  @Max(250)
+  cm!: number;
+}
+
+export class UpdateHeightDto extends PartialType(
+  OmitType(CreateHeightDto, ['id'] as const),
 ) {}
 
 export class CreateReminderDto {

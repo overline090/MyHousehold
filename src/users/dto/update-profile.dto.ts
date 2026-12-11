@@ -2,7 +2,11 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsDateString,
   IsHexColor,
+  IsIn,
+  IsInt,
   IsOptional,
+  Max,
+  Min,
   IsString,
   Length,
   ValidateIf,
@@ -37,6 +41,28 @@ export class UpdateProfileDto {
   @ValidateIf((_, value) => value !== null)
   @IsDateString()
   birthDate?: string | null;
+
+  @ApiPropertyOptional({
+    enum: ['HOMME', 'FEMME'],
+    nullable: true,
+    description: 'Facultatif, mais requis pour l’IMC, le poids de forme et le suivi de taille. null l’efface.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsIn(['HOMME', 'FEMME'])
+  sex?: 'HOMME' | 'FEMME' | null;
+
+  @ApiPropertyOptional({
+    example: 172,
+    nullable: true,
+    description: 'La taille en cm. Facultative, mais requise pour l’IMC et le suivi de taille. null l’efface.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsInt({ message: 'La taille se dit en centimètres entiers.' })
+  @Min(40)
+  @Max(250)
+  heightCm?: number | null;
 
   @ApiPropertyOptional({ example: 'fr-FR' })
   @IsOptional()

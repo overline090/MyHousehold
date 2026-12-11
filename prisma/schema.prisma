@@ -145,6 +145,12 @@ model User {
   lastName     String
   /// Facultative : on ne force personne à déclarer sa date de naissance.
   birthDate    DateTime? @db.Date
+  /// HOMME | FEMME. Facultatif, mais il faut l'avoir dit pour l'IMC, le
+  /// poids de forme et le suivi de taille (les courbes diffèrent).
+  sex          String?
+  /// La taille en cm. Facultative, mais requise pour l'IMC et le suivi de
+  /// taille ; une mesure du suivi de taille la met à jour.
+  heightCm     Int?      @db.SmallInt
   passwordHash String
   /// Son statut, donc ses droits. Ce qui remplace l'ancien rôle de foyer
   /// et l'ancien drapeau « administrateur de l'instance ».
@@ -187,6 +193,7 @@ model User {
   healthDrinks         HealthDrink[]
   healthWeighings      HealthWeighing[]
   healthReminders      HealthSportReminder[]
+  healthHeights        HealthHeight[]
 
   @@index([statusId])
   @@map("user")
@@ -932,8 +939,12 @@ model HealthProfile {
   dayEnd         Int      @default(1260) @db.SmallInt
   /// Au plus souvent, en minutes.
   reminderEvery  Int      @default(90) @db.SmallInt
-  /// La taille, pour l'IMC.
+  /// Ancienne place de la taille, avant qu'elle ne passe dans le profil
+  /// du compte (user.heightCm). Plus lue ; gardée pour un retour arrière.
   heightCm       Int?     @db.SmallInt
+  /// Le suivi de taille : des mesures datées et leur courbe. Il faut
+  /// avoir déclaré son sexe et sa taille pour l'activer.
+  heightTracking Boolean  @default(false)
   targetKg       Float?
   /// DOUX (0,25 kg/sem.) | REGULIER (0,5 kg/sem.) | SANS_DATE
   pace           String   @default("DOUX")
@@ -989,6 +1000,23 @@ model HealthWeighing {
 
   @@index([userId, at])
   @@map("health_weighing")
+}
+
+/// Une mesure de taille, pour le suivi de taille (la croissance d'un
+/// enfant, surtout). La dernière devient la taille du compte.
+model HealthHeight {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  at        DateTime  @db.Timestamptz
+  cm        Float
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  updatedAt DateTime  @updatedAt @db.Timestamptz
+  deletedAt DateTime? @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, at])
+  @@map("health_height")
 }
 
 /// Un rappel de sport : un nom, des jours, une heure (la même chaque

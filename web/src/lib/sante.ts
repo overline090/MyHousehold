@@ -11,7 +11,12 @@ export interface ProfilSante {
   dayStart: number;
   dayEnd: number;
   reminderEvery: number;
+  /** La taille du compte (Mon compte), en cm. */
   heightCm: number | null;
+  /** Le suivi de taille, activable si le sexe et la taille sont déclarés. */
+  heightTracking: boolean;
+  /** HOMME | FEMME, déclaré dans Mon compte. */
+  sex: 'HOMME' | 'FEMME' | null;
   targetKg: number | null;
   pace: string;
   sporty: boolean;
@@ -48,6 +53,12 @@ export interface PeseeSante {
   source: string;
 }
 
+export interface MesureTaille {
+  id: string;
+  at: string;
+  cm: number;
+}
+
 export interface RappelSport {
   id: string;
   name: string;
@@ -70,8 +81,11 @@ export interface VueDeQuelquun extends Nom {
   weight: {
     weighings: PeseeSante[];
     heightCm: number | null;
+    sex?: 'HOMME' | 'FEMME' | null;
     targetKg: number | null;
     sporty: boolean;
+    heightTracking?: boolean;
+    heights?: MesureTaille[];
   } | null;
   sport: RappelSport[] | null;
 }

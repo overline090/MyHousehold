@@ -149,6 +149,27 @@ export function poidsMinimum(tailleCm: number): number {
   return Math.ceil(IMC_MINIMUM * m * m * 10) / 10;
 }
 
+/** L'IMC le plus haut d'une corpulence normale, selon l'OMS. */
+export const IMC_MAXIMUM = 24.9;
+
+/** Le poids le plus haut d'une corpulence normale : celui d'un IMC de 24,9. */
+export function poidsMaximum(tailleCm: number): number {
+  const m = tailleCm / 100;
+  return Math.floor(IMC_MAXIMUM * m * m * 10) / 10;
+}
+
+/**
+ * Un poids « idéal » indicatif, selon la formule de Lorentz : taille − 100
+ * − (taille − 150) / 4 pour un homme, / 2,5 pour une femme. Ramené dans la
+ * corpulence normale, et seulement pour un adulte de 140 à 220 cm.
+ */
+export function poidsIdeal(tailleCm: number, sexe: string | null): number | null {
+  if ((sexe !== 'HOMME' && sexe !== 'FEMME') || tailleCm < 140 || tailleCm > 220) return null;
+  const brut = tailleCm - 100 - (tailleCm - 150) / (sexe === 'HOMME' ? 4 : 2.5);
+  const borne = Math.min(Math.max(brut, poidsMinimum(tailleCm)), poidsMaximum(tailleCm));
+  return Math.round(borne * 10) / 10;
+}
+
 export function kgParSemaine(rythme: string): number | null {
   if (rythme === 'DOUX') return 0.25;
   if (rythme === 'REGULIER') return 0.5;

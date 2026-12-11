@@ -26,6 +26,8 @@ const SELECTION_PROFIL = {
   firstName: true,
   lastName: true,
   birthDate: true,
+  sex: true,
+  heightCm: true,
   avatarPath: true,
   avatarColor: true,
   locale: true,
@@ -85,6 +87,8 @@ export class UsersService {
             : dto.birthDate === null
               ? null
               : new Date(dto.birthDate),
+        sex: dto.sex,
+        heightCm: dto.heightCm,
         locale: dto.locale,
         timezone: dto.timezone,
         avatarColor: dto.avatarColor,
@@ -505,6 +509,8 @@ export class UsersService {
     firstName: string;
     lastName: string;
     birthDate: Date | null;
+    sex: string | null;
+    heightCm: number | null;
     avatarPath: string | null;
     avatarColor: string;
     locale: string;
@@ -518,6 +524,8 @@ export class UsersService {
       firstName: user.firstName,
       lastName: user.lastName,
       birthDate: user.birthDate,
+      sex: user.sex,
+      heightCm: user.heightCm,
       avatarUrl: user.avatarPath ? `/api/v1/users/${user.id}/avatar` : null,
       avatarColor: user.avatarColor,
       locale: user.locale,

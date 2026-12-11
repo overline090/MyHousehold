@@ -20,11 +20,13 @@ import { RequireRight } from '../households/decorators/require-right.decorator';
 import { PluginsService } from '../plugins/plugins.service';
 import {
   CreateDrinkDto,
+  CreateHeightDto,
   CreateReminderDto,
   CreateWeighingDto,
   PeriodQuery,
   UpdateChildDto,
   UpdateDrinkDto,
+  UpdateHeightDto,
   UpdateProfileDto,
   UpdateReminderDto,
   UpdateWeighingDto,
@@ -135,6 +137,40 @@ export class SanteController {
   ) {
     await this.actif();
     await this.sante.deleteWeighing(user.id, id);
+  }
+
+  @Get('heights')
+  @ApiOperation({ summary: 'Mes mesures de taille (suivi de taille)' })
+  async heights(@CurrentUser() user: AuthenticatedUser) {
+    await this.actif();
+    return this.sante.heights(user.id);
+  }
+
+  @Post('heights')
+  @ApiOperation({ summary: 'Noter une taille ; la dernière devient celle du compte' })
+  async createHeight(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateHeightDto) {
+    await this.actif();
+    return this.sante.createHeight(user.id, dto);
+  }
+
+  @Patch('heights/:id')
+  async updateHeight(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateHeightDto,
+  ) {
+    await this.actif();
+    return this.sante.updateHeight(user.id, id, dto);
+  }
+
+  @Delete('heights/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteHeight(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    await this.actif();
+    await this.sante.deleteHeight(user.id, id);
   }
 
   @Get('reminders')
