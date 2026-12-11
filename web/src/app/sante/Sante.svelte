@@ -173,7 +173,6 @@
         {moi}
         {maintenant}
         onPeser={() => (fenetre = 'peser')}
-        onReglages={() => (fenetre = 'objectif')}
       />
     {:else if ongletVu === 'taille' && vue.weight}
       <Taille vue={vue.weight} {moi} {maintenant} onMesurer={() => (fenetre = 'mesurer')} onChange={charger} />

@@ -20,15 +20,12 @@
     moi,
     maintenant,
     onPeser,
-    onReglages,
   }: {
     vue: NonNullable<VueDeQuelquun['weight']>;
     mineur: boolean;
     moi: boolean;
     maintenant: Date;
     onPeser: () => void;
-    /** Ouvrir le réglage du poids : objectif et poids conseillé. */
-    onReglages?: () => void;
   } = $props();
 
 
@@ -159,9 +156,6 @@
         {/if}
         {#if tourDeTaille}
           <p>Tour de taille : <strong>{tourDeTaille.waistCm} cm</strong>{#if ecartTaille}&nbsp;<span class="muet">({ecartTaille > 0 ? '+' : '−'} {Math.abs(ecartTaille)} cm)</span>{/if}</p>
-        {/if}
-        {#if moi && onReglages}
-          <button class="gauche" onclick={onReglages}>Poids conseillé et objectif</button>
         {/if}
         <p class="muet petit">Des repères pour un adulte, pas un avis médical.</p>
       </section>
