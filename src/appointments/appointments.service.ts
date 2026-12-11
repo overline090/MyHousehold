@@ -125,14 +125,14 @@ export class AppointmentsService {
   async findOne(householdId: string, appointmentId: string, userId: string) {
     const appointment = await this.require(householdId, appointmentId);
     this.assertVisible(appointment, userId);
-    return { ...shape(appointment), calendar: await this.agendaDOrigine(appointment) };
+    return { ...shape(appointment), calendar: await this.agendaDOrigine(appointment, userId) };
   }
 
   /**
    * D'où vient un rendez-vous importé : l'agenda, son fournisseur et à qui
    * il est. De quoi le montrer en détail, et savoir où le modifier.
    */
-  private async agendaDOrigine(appointment: AppointmentRow) {
+  private async agendaDOrigine(appointment: AppointmentRow, userId: string) {
     if (appointment.source !== AppointmentSource.IMPORTED) return null;
     const lien = await this.prisma.externalEvent.findUnique({
       where: { appointmentId: appointment.id },
@@ -155,7 +155,9 @@ export class AppointmentsService {
       id: account.id,
       provider: account.provider,
       name: account.displayName,
-      accountLabel: account.accountLabel,
+      // L'identifiant du compte (adresse Google, nom d'utilisateur CalDAV)
+      // reste à son propriétaire : les autres voient seulement à qui il est.
+      accountLabel: account.user.id === userId ? account.accountLabel : null,
       lastSyncAt: account.lastSyncAt,
       owner: account.user,
     };

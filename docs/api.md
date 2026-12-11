@@ -116,7 +116,9 @@ de passe avec `POST /users/password-reset` `{ username, code, newPassword }` (pu
 `GET /users/me/devices` : les appareils où le compte a une session valable (nom, version de
 l'app, dernière activité) ; `DELETE /users/me/devices/:id` en déconnecte un ;
 `POST /users/me/devices/disconnect-others` `{ deviceId }` déconnecte tous les autres.
-`PATCH /users/me` accepte aussi `username` (409 s'il est pris).
+`PATCH /users/me` accepte aussi `username` (409 s'il est pris), `sex` (`HOMME`, `FEMME` ou
+`null`) et `heightCm` ; `/auth/me` les renvoie. Facultatifs, ils sont requis pour l'IMC et le
+suivi de taille de Santé.
 
 `GET` et `PUT /users/me/preferences` : les préférences d'affichage du compte — tuiles de
 l'accueil (`accueil` : `colonnes` de 1 à 12, `hauteur` en pixels ou absente pour la hauteur
@@ -299,6 +301,7 @@ Selon le `kind` :
 | `recurrence`, `dueTime`, `graceHours` | `SCHEDULED` | `400 FIELD_NOT_APPLICABLE` sur les autres |
 | `maxIntervalSeconds`, `warnRatio` | `BACKGROUND` | Délai maximum, et seuil d'alerte (0,8) |
 | `dueDate` | `ONE_OFF`, `LONG` | Date limite, facultative |
+| `dueTime` | `ONE_OFF`, `LONG` | Heure limite, avec `dueDate` seulement ; l'échéance se calcule dans le fuseau du foyer |
 | `startsOn` | `SCHEDULED`, `BACKGROUND`, `LONG` | Premier jour. Avant, une tâche de fond ou longue attend (`NOT_STARTED`) |
 
 `dueTime` absent signifie « toute la journée » : l'échéance est alors la **fin de la
@@ -464,7 +467,7 @@ mauvaise surprise.
 |---|---|---|---|
 | `GET` | `/appointments` | `VIEW` | `?from=&to=` (obligatoires, `YYYY-MM-DD`) |
 | `POST` | `/appointments` | `MANAGE_APPOINTMENTS` | |
-| `GET` | `/appointments/:id` | `VIEW` | |
+| `GET` | `/appointments/:id` | `VIEW` | Un rendez-vous importé porte `calendar` : `provider`, `name`, `lastSyncAt`, `owner { id, firstName }`, et `accountLabel` pour son seul propriétaire |
 | `PATCH` | `/appointments/:id` | `MANAGE_APPOINTMENTS` | `409 APPOINTMENT_READ_ONLY` si importé |
 | `DELETE` | `/appointments/:id` | `MANAGE_APPOINTMENTS` | |
 | `POST` | `/appointments/:id/respond` | `VIEW` | `{ "response": "ACCEPTED" }`. `200` |
@@ -662,11 +665,13 @@ répond `409`.
 
 | Méthode | Route | Description |
 |---|---|---|
-| `GET`/`PATCH` | `/sante/profile` | Mes réglages : `waterReference` (`HOMME`, `FEMME`, `AGE`, `PERSO` ou `null`), `waterGoalMl`, `sportBoost`, `waterReminders`, `dayStart`, `dayEnd`, `reminderEvery` (minutes), `heightCm`, `targetKg`, `pace` (`DOUX`, `REGULIER`, `SANS_DATE`), `sporty`, `share*` ; en lecture aussi `age`, `minor`, `followedBy` |
+| `GET`/`PATCH` | `/sante/profile` | Mes réglages : `waterReference` (`HOMME`, `FEMME`, `AGE`, `PERSO` ou `null`), `waterGoalMl`, `sportBoost`, `waterReminders`, `dayStart`, `dayEnd`, `reminderEvery` (minutes), `heightCm` (celle du compte), `heightTracking`, `targetKg`, `pace` (`DOUX`, `REGULIER`, `SANS_DATE`), `sporty`, `share*` ; en lecture aussi `age`, `minor`, `followedBy` |
 | `GET`/`POST` | `/sante/drinks` | `?from=&to=` ; `{ id?, at?, ml }` (10 à 3 000 ml) |
 | `PATCH`/`DELETE` | `/sante/drinks/:id` | |
-| `GET`/`POST` | `/sante/weighings` | `{ id?, at?, kg, waistCm?, source? }` |
+| `GET`/`POST` | `/sante/weighings` | `{ id?, at?, kg, waistCm?, source? }` (`waistCm` reste admis, l'interface ne le montre plus) |
 | `PATCH`/`DELETE` | `/sante/weighings/:id` | |
+| `GET`/`POST` | `/sante/heights` | Suivi de taille (`heightTracking` dans le profil, avec sexe et taille déclarés) : `{ id?, at?, cm }` ; la dernière mesure devient la taille du compte |
+| `PATCH`/`DELETE` | `/sante/heights/:id` | |
 | `GET`/`POST` | `/sante/reminders` | `{ id?, name, days, times, sameTime, active, position }` — `days`, un masque de 1 à 127 (lundi = bit 0) ; `times`, 7 heures `H:MM` |
 | `PATCH`/`DELETE` | `/sante/reminders/:id` | |
 | `GET` | `/sante/people` | Ceux dont je vois quelque chose : les adultes qui partagent, les enfants que je suis |

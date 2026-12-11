@@ -149,6 +149,14 @@ terminal.
       réglage du téléphone dans l'app)
 - [x] Groupes de tâches créés, modifiés, ordonnés et supprimés depuis l'app
 
+## Santé et tâches (fait, serveur 0.16.0)
+
+- [x] Sexe et taille dans le compte ; IMC en courbe, catégories en couleur, poids de forme,
+      poids conseillé (Lorentz) dans le réglage du poids ; suivi de taille
+- [x] Heure limite des tâches ponctuelles et longues ; supprimer une tâche depuis sa fiche
+- [x] Ranger les tâches par groupe sur l'accueil et l'agenda (préférence de compte)
+- [x] Rendez-vous importés en fiche détaillée, en lecture seule
+
 ## v0.8 — Notifications
 
 - [ ] Rappels configurables
