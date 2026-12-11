@@ -26,6 +26,8 @@
     de: number;
     a: number;
     libelle: string;
+    /** Une couleur CSS, en fond léger ; sans couleur, celle de l'accent. */
+    couleur?: string;
   }
 </script>
 
@@ -196,8 +198,19 @@
       {@const haut = y(Math.min(b.a, echelle.haut))}
       {@const bas = y(Math.max(b.de, echelle.bas))}
       {#if bas > haut}
-        <rect x={G} y={haut} width={L - G - D} height={bas - haut} class="bande" />
-        <text x={L - D - 4} y={haut + 13} text-anchor="end" class="libelle-bande">{b.libelle}</text>
+        <rect
+          x={G}
+          y={haut}
+          width={L - G - D}
+          height={bas - haut}
+          class="bande"
+          class:coloree={!!b.couleur}
+          style:fill={b.couleur ? `color-mix(in srgb, ${b.couleur} 14%, transparent)` : undefined}
+        />
+        {#if b.couleur}<rect x={G} y={haut} width="4" height={bas - haut} style:fill={b.couleur} />{/if}
+        {#if bas - haut >= 14}
+          <text x={L - D - 4} y={Math.min(haut + 13, bas - 3)} text-anchor="end" class="libelle-bande">{b.libelle}</text>
+        {/if}
       {/if}
     {/each}
 
@@ -282,6 +295,10 @@
   .bande {
     fill: var(--accent-doux);
     opacity: 0.7;
+  }
+
+  .bande.coloree {
+    opacity: 1;
   }
 
   .libelle-bande,

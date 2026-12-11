@@ -15,7 +15,6 @@
   import Boire from './Boire.svelte';
   import Mesurer from './Mesurer.svelte';
   import Taille from './Taille.svelte';
-  import { changerProfil } from '../../lib/sante';
   import EditeurRappel from './EditeurRappel.svelte';
   import ObjectifPoids from './ObjectifPoids.svelte';
   import Peser from './Peser.svelte';
@@ -174,10 +173,7 @@
         {moi}
         {maintenant}
         onPeser={() => (fenetre = 'peser')}
-        onViser={async (kg) => {
-          await changerProfil({ targetKg: kg }).catch(() => {});
-          void charger();
-        }}
+        onReglages={() => (fenetre = 'objectif')}
       />
     {:else if ongletVu === 'taille' && vue.weight}
       <Taille vue={vue.weight} {moi} {maintenant} onMesurer={() => (fenetre = 'mesurer')} onChange={charger} />

@@ -3,7 +3,9 @@
   import Icone from '../../lib/Icone.svelte';
   import { aller } from '../../lib/route.svelte';
   import { session } from '../../lib/session.svelte';
-  import { changerProfil, corpulence, imc, kg, poidsMinimum, semainesPourAtteindre, type ProfilSante } from '../../lib/sante';
+  import { categorieImc, corpulenceEnClair } from '../../lib/imc';
+  import JaugeImc from '../../lib/JaugeImc.svelte';
+  import { changerProfil, imc, kg, poidsIdeal, poidsMaximum, poidsMinimum, semainesPourAtteindre, type ProfilSante } from '../../lib/sante';
   import Fenetre from './Fenetre.svelte';
 
   let {
@@ -31,6 +33,13 @@
   const minimum = $derived(taille ? poidsMinimum(taille) : null);
   const tropBas = $derived(vise !== null && minimum !== null && vise < minimum);
   const imcVise = $derived(vise && taille ? imc(vise, taille) : null);
+  /** Le poids conseillé : la corpulence normale pour cette taille, et un poids selon Lorentz (il faut le sexe). */
+  const conseil = $derived(
+    !profil.minor && taille && taille >= 40
+      ? { bas: poidsMinimum(taille), haut: poidsMaximum(taille), ideal: poidsIdeal(taille, profil.sex) }
+      : null,
+  );
+  const nombre = (v: number) => v.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 
   function date(r: string): string {
     if (actuel === null || vise === null) return '';
@@ -74,9 +83,38 @@
       <button type="button" class="lien gauche" onclick={() => aller('/profil')}>Ouvrir Mon compte</button>
     {/if}
     {#if !profil.minor}
+      {#if conseil}
+        <div class="conseil">
+          <b>Poids conseillé</b>
+          <p>
+            Corpulence normale pour {taille} cm : <strong>{nombre(conseil.bas)} – {nombre(conseil.haut)} kg</strong>
+            <span class="muet">(IMC de 18,5 à 24,9)</span>
+          </p>
+          {#if conseil.ideal !== null}
+            <div class="ideal">
+              <span>
+                <strong>{kg(conseil.ideal)}</strong>
+                <span class="muet">selon la formule de Lorentz, {profil.sex === 'HOMME' ? 'homme' : 'femme'}</span>
+              </span>
+              {#if vise !== conseil.ideal}
+                <button type="button" onclick={() => (vise = conseil!.ideal)}>Prendre ce poids</button>
+              {/if}
+            </div>
+          {:else if !profil.sex}
+            <p class="muet">Indiquez votre sexe dans Mon compte pour un poids conseillé plus précis.</p>
+          {/if}
+        </div>
+      {/if}
       <label class="champ">Poids visé (kg)
         <input type="number" min="20" max="300" step="0.1" bind:value={vise} />
-        {#if imcVise !== null}<span class="muet">IMC {imcVise.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} — {corpulence(imcVise) === 'NORMALE' ? 'corpulence normale' : corpulence(imcVise) === 'SURPOIDS' ? 'surpoids' : corpulence(imcVise) === 'OBESITE' ? 'obésité' : 'insuffisance pondérale'}</span>{/if}
+        {#if imcVise !== null}
+          {@const cat = categorieImc(imcVise)}
+          <span class="imc-vise">
+            IMC {nombre(imcVise)} —
+            <span class="pastille-imc" style:--couleur={cat.couleur}>{corpulenceEnClair(imcVise).toLowerCase()}</span>
+          </span>
+          <JaugeImc valeur={imcVise} />
+        {/if}
       </label>
       <fieldset class="pile">
         <legend>Rythme</legend>
@@ -102,6 +140,56 @@
 </Fenetre>
 
 <style>
+  .conseil {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid var(--trait);
+    border-left: 4px solid var(--imc-normale);
+    background: var(--surface-douce);
+    font-size: 14px;
+  }
+  .conseil p {
+    margin: 0;
+  }
+  .ideal {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .ideal strong {
+    font-size: 18px;
+    margin-right: 4px;
+  }
+  .imc-vise {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 400;
+    flex-wrap: wrap;
+  }
+  .pastille-imc {
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--encre);
+    background: color-mix(in srgb, var(--couleur) 16%, transparent);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pastille-imc::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--couleur);
+  }
   .lien {
     min-height: 0;
     padding: 0;

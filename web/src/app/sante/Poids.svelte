@@ -1,14 +1,14 @@
 <script lang="ts">
   import Graphique, { type Bande, type Repere, type Serie } from '../../lib/Graphique.svelte';
   import Icone from '../../lib/Icone.svelte';
+  import { CATEGORIES_IMC, categorieImc, corpulenceEnClair } from '../../lib/imc';
+  import JaugeImc from '../../lib/JaugeImc.svelte';
   import { aller } from '../../lib/route.svelte';
   import {
-    corpulence,
     imc,
     kg,
     moyenneDeLaSemaine,
     moyenneGlissante,
-    poidsIdeal,
     poidsMaximum,
     poidsMinimum,
     type VueDeQuelquun,
@@ -20,23 +20,17 @@
     moi,
     maintenant,
     onPeser,
-    onViser,
+    onReglages,
   }: {
     vue: NonNullable<VueDeQuelquun['weight']>;
     mineur: boolean;
     moi: boolean;
     maintenant: Date;
     onPeser: () => void;
-    /** Choisir un poids visé depuis le poids de forme proposé. */
-    onViser?: (kg: number) => void;
+    /** Ouvrir le réglage du poids : objectif et poids conseillé. */
+    onReglages?: () => void;
   } = $props();
 
-  const CATEGORIES = {
-    INSUFFISANCE: 'Insuffisance pondérale',
-    NORMALE: 'Corpulence normale',
-    SURPOIDS: 'Surpoids',
-    OBESITE: 'Obésité',
-  } as const;
 
   const TROIS_MOIS = 91 * 86_400_000;
   const pesees = $derived([...vue.weighings].sort((a, b) => a.at.localeCompare(b.at)));
@@ -54,7 +48,7 @@
   const valeurImc = $derived(!mineur && declare && semaine !== null ? imc(semaine, taille!) : null);
   const forme = $derived(
     !mineur && declare
-      ? { bas: poidsMinimum(taille!), haut: poidsMaximum(taille!), ideal: poidsIdeal(taille!, vue.sex ?? null) }
+      ? { bas: poidsMinimum(taille!), haut: poidsMaximum(taille!) }
       : null,
   );
 
@@ -74,7 +68,12 @@
       : []),
   ]);
   const reperesPoids = $derived<Repere[]>(vue.targetKg && !mineur ? [{ y: vue.targetKg, libelle: `Objectif ${kg(vue.targetKg, 1)}` }] : []);
-  const bandesPoids = $derived<Bande[]>(forme ? [{ de: forme.bas, a: forme.haut, libelle: 'Poids de forme' }] : []);
+  const bandesPoids = $derived<Bande[]>(
+    forme ? [{ de: forme.bas, a: forme.haut, libelle: 'Poids de forme', couleur: 'var(--imc-normale)' }] : [],
+  );
+  /** Les quatre catégories de l'IMC, en zones de couleur sur sa courbe. */
+  const bandesImc: Bande[] = CATEGORIES_IMC.map((c) => ({ de: c.de, a: c.a, libelle: c.libelle, couleur: c.couleur }));
+  const imcVise = $derived(!mineur && declare && vue.targetKg ? imc(vue.targetKg, taille!) : null);
 
   /** L'IMC de chaque pesée récente, sur la moyenne des quatre dernières. */
   const seriesImc = $derived.by((): Serie[] => {
@@ -87,7 +86,7 @@
   });
   const bornesImc = $derived.by(() => {
     const v = seriesImc[0]?.points.map((p) => p.y) ?? [];
-    return { bas: Math.min(17, ...v.map((x) => Math.floor(x - 1))), haut: Math.max(31, ...v.map((x) => Math.ceil(x + 1))) };
+    return { bas: Math.min(15, ...v.map((x) => Math.floor(x - 1))), haut: Math.max(35, ...v.map((x) => Math.ceil(x + 1))) };
   });
 
   function quand(iso: string): string {
@@ -134,41 +133,35 @@
 
   <div class="colonne">
     {#if valeurImc !== null}
+      {@const cat = categorieImc(valeurImc)}
       <section class="carte">
         <h2>IMC</h2>
-        <p><strong class="imc">{nombre(valeurImc)}</strong> {CATEGORIES[corpulence(valeurImc)]}</p>
+        <p class="ligne-imc">
+          <strong class="imc" style:color={cat.couleur}>{nombre(valeurImc)}</strong>
+          <span class="pastille-imc" style:--couleur={cat.couleur}>{corpulenceEnClair(valeurImc)}</span>
+        </p>
+        <JaugeImc valeur={valeurImc} vise={imcVise} />
         <p class="muet">{kg(semaine!)} pour {(taille! / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} m</p>
+        {#if forme}
+          <p>
+            Poids de forme : <strong>{nombre(forme.bas)} – {nombre(forme.haut)} kg</strong><br />
+            <span class="muet">
+              {semaine! < forme.bas
+                ? `${kg(forme.bas - semaine!)} en dessous.`
+                : semaine! > forme.haut
+                  ? `${kg(semaine! - forme.haut)} au-dessus.`
+                  : 'Vous y êtes.'}
+            </span>
+          </p>
+        {/if}
         {#if vue.sporty}
           <div class="encadre douce">Avec du sport régulier, l’IMC ne distingue pas le muscle de la graisse : le tour de taille en dit plus.</div>
         {/if}
         {#if tourDeTaille}
           <p>Tour de taille : <strong>{tourDeTaille.waistCm} cm</strong>{#if ecartTaille}&nbsp;<span class="muet">({ecartTaille > 0 ? '+' : '−'} {Math.abs(ecartTaille)} cm)</span>{/if}</p>
         {/if}
-      </section>
-    {/if}
-
-    {#if forme}
-      <section class="carte">
-        <h2>Poids de forme</h2>
-        <p><strong class="fourchette">{nombre(forme.bas)} – {nombre(forme.haut)} kg</strong></p>
-        <p class="muet">Une corpulence normale (IMC de 18,5 à 24,9) pour {taille} cm.</p>
-        {#if forme.ideal !== null}
-          <p>
-            Poids conseillé : <strong>{kg(forme.ideal)}</strong>
-            <span class="muet">— formule de Lorentz, {vue.sex === 'HOMME' ? 'homme' : 'femme'}</span>
-          </p>
-          {#if moi && onViser && vue.targetKg !== forme.ideal}
-            <button class="gauche" onclick={() => onViser!(forme!.ideal!)}>Viser {kg(forme.ideal)}</button>
-          {/if}
-        {/if}
-        {#if semaine !== null}
-          <p class="muet">
-            {semaine < forme.bas
-              ? `${kg(forme.bas - semaine)} sous le poids de forme.`
-              : semaine > forme.haut
-                ? `${kg(semaine - forme.haut)} au-dessus du poids de forme.`
-                : 'Vous êtes dans votre poids de forme.'}
-          </p>
+        {#if moi && onReglages}
+          <button class="gauche" onclick={onReglages}>Poids conseillé et objectif</button>
         {/if}
         <p class="muet petit">Des repères pour un adulte, pas un avis médical.</p>
       </section>
@@ -205,12 +198,8 @@
         fin={maintenant.getTime()}
         unite="IMC"
         bornes={bornesImc}
-        bandes={[{ de: 18.5, a: 25, libelle: 'Corpulence normale' }]}
-        reperes={[
-          { y: 25, libelle: 'Surpoids' },
-          { y: 30, libelle: 'Obésité' },
-        ]}
-        hauteur={200}
+        bandes={bandesImc}
+        hauteur={220}
       />
       <p class="muet petit">
         Calculé sur la moyenne des 4 dernières pesées{(vue.heights ?? []).length ? ', avec la taille mesurée à ce moment-là' : ''}.
@@ -282,16 +271,36 @@
   .zone {
     width: 14px;
     height: 10px;
-    background: var(--accent-doux);
-    border: 1px solid var(--accent-trait);
+    background: color-mix(in srgb, var(--imc-normale) 14%, transparent);
+    border-left: 3px solid var(--imc-normale);
     margin-left: 10px;
   }
   .imc {
-    font-size: 28px;
-    margin-right: 6px;
+    font-size: 30px;
   }
-  .fourchette {
-    font-size: 22px;
+  .ligne-imc {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .pastille-imc {
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--encre);
+    background: color-mix(in srgb, var(--couleur) 16%, transparent);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pastille-imc::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--couleur);
   }
   .petit {
     font-size: 12px;

@@ -37,6 +37,11 @@
   --rayon: 6px;
   --eau: #0284c7;
   --eau-doux: #cfe8f6;
+  /* Les catégories de l'IMC (OMS) : maigreur, normale, surpoids, obésité. */
+  --imc-maigreur: #0284c7;
+  --imc-normale: #15803d;
+  --imc-surpoids: #d97706;
+  --imc-obesite: #dc2626;
 
   color-scheme: light dark;
 }
@@ -73,6 +78,10 @@
     --voile: rgba(0, 0, 0, 0.55);
     --eau: #38bdf8;
     --eau-doux: #163648;
+    --imc-maigreur: #38bdf8;
+    --imc-normale: #4ade80;
+    --imc-surpoids: #fbbf24;
+    --imc-obesite: #f87171;
   }
 }
 
@@ -80,6 +89,11 @@
 :root[data-theme='sombre'] {
   --eau: #38bdf8;
   --eau-doux: #163648;
+  --imc-maigreur: #38bdf8;
+  --imc-normale: #4ade80;
+  --imc-surpoids: #fbbf24;
+  --imc-obesite: #f87171;
+
   --fond: #121816;
   --surface: #18211f;
   --surface-douce: #161e1c;
