@@ -74,6 +74,21 @@ export class NetworkService
     return `https://${ip}:${this.httpsPort}`;
   }
 
+  /**
+   * Les adresses à mettre dans le QR code du serveur. Un vrai nom de
+   * domaine en HTTPS (sous-domaine compris) passe d'abord : il marche
+   * partout, chez soi comme dehors. On le prend dans l'adresse par
+   * laquelle l'administrateur ouvre la page — elle a fait ses preuves —,
+   * sinon dans `MH_PUBLIC_URL`. L'adresse du réseau de la maison suit,
+   * en secours, si le nom ne répond pas depuis le Wi-Fi.
+   */
+  adressesDuTelephone(origineDeLaRequete?: string): { address: string; local: string | null } {
+    const locale = this.localAddress();
+    const publique = [origineDeLaRequete, this.config.get<string>('MH_PUBLIC_URL')]
+      .find((a): a is string => !!a && adressePubliqueUtilisable(a));
+    return publique ? { address: new URL(publique).origin, local: locale } : { address: locale, local: null };
+  }
+
   /** Démarre l'écoute HTTPS, sur toutes les interfaces : c'est elle que le téléphone joint. */
   listenHttps(handler: RequestListener): void {
     this.https = createServer({ key: this.tls.key, cert: this.tls.cert }, handler);
@@ -187,7 +202,26 @@ export function cheminDeFiche(url: string): boolean {
   return /^\/f\/[a-z0-9]{6,20}\/?$/.test(chemin) || /^\/assets\/[\w.-]+$/.test(chemin) || /^\/api\/v1\/public\/fiches\/[a-z0-9]{6,20}(\/scan)?$/.test(chemin);
 }
 
-/** Une adresse publique en HTTPS sous un vrai nom : pas une IP, pas un nom du réseau local. */
+/**
+ * D'où vient une requête, telle que le navigateur l'a tapée : derrière un
+ * reverse proxy, ce sont ses en-têtes qui le disent.
+ */
+export function origineDeLaRequete(requete: {
+  secure?: boolean;
+  headers: Record<string, string | string[] | undefined>;
+}): string | undefined {
+  const premier = (v: string | string[] | undefined) =>
+    (Array.isArray(v) ? v[0] : v)?.split(',')[0]?.trim() || undefined;
+  const hote = premier(requete.headers['x-forwarded-host']) ?? premier(requete.headers.host);
+  if (!hote) return undefined;
+  const protocole = premier(requete.headers['x-forwarded-proto']) ?? (requete.secure ? 'https' : 'http');
+  return `${protocole}://${hote}`;
+}
+
+/**
+ * Une adresse publique en HTTPS sous un vrai nom : pas une IP, pas un nom
+ * du réseau local, pas l'exemple de la documentation (`example.com`).
+ */
 export function adressePubliqueUtilisable(adresse: string): boolean {
   let url: URL;
   try {
@@ -196,5 +230,5 @@ export function adressePubliqueUtilisable(adresse: string): boolean {
     return false;
   }
   const hote = url.hostname.replace(/^\[|\]$/g, '');
-  return url.protocol === 'https:' && isIP(hote) === 0 && hote.includes('.') && !/\.(local|lan|home|internal)$/i.test(hote) && hote !== 'localhost';
+  return url.protocol === 'https:' && isIP(hote) === 0 && hote.includes('.') && !/\.(local|lan|home|internal)$/i.test(hote) && hote !== 'localhost' && !/(^|\.)example\.(com|org|net)$/i.test(hote);
 }

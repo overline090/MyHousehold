@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { privateIPv4Addresses } from './local-addresses';
 import { buildServerLink } from './server-link';
+import { NetworkService, origineDeLaRequete } from './network.service';
 import { displayFingerprint, ensureCertificate } from './tls';
 
 describe('certificat du serveur', () => {
@@ -59,5 +60,51 @@ describe('lien du QR code', () => {
     expect(lien.searchParams.get('adresse')).toBe('https://192.168.1.20:3443');
     expect(lien.searchParams.get('empreinte')).toBe('ab');
     expect(lien.searchParams.get('code')).toBe('K7MP-4RQX');
+  });
+});
+
+describe('adresse du QR code du serveur', () => {
+  const reseau = (publique?: string) =>
+    new NetworkService(
+      { get: (k: string) => (k === 'MH_PUBLIC_URL' ? publique : undefined), getOrThrow: () => 3443 } as never,
+      {} as never,
+    );
+
+  it('prend le nom de domaine par lequel la page est ouverte, sous-domaine compris', () => {
+    const { address, local } = reseau('http://localhost:3000').adressesDuTelephone('https://maison.dupont.fr');
+    expect(address).toBe('https://maison.dupont.fr');
+    expect(local).toMatch(/^https:\/\/.+:3443$/);
+  });
+
+  it('se rabat sur MH_PUBLIC_URL quand la page est ouverte par l’adresse locale', () => {
+    expect(reseau('https://foyer.exemple-maison.fr/').adressesDuTelephone('https://192.168.1.20:3443').address).toBe(
+      'https://foyer.exemple-maison.fr',
+    );
+  });
+
+  it('garde un port non standard', () => {
+    expect(reseau().adressesDuTelephone('https://maison.dupont.fr:8443').address).toBe('https://maison.dupont.fr:8443');
+  });
+
+  it('sans vrai nom, l’adresse de la maison seule', () => {
+    const { address, local } = reseau('https://household.example.com').adressesDuTelephone('http://pi.local:3000');
+    expect(address).toMatch(/^https:\/\/.+:3443$/);
+    expect(local).toBeNull();
+  });
+
+  it('lit l’origine derrière un reverse proxy', () => {
+    expect(
+      origineDeLaRequete({ headers: { host: '10.0.0.2:3000', 'x-forwarded-host': 'maison.dupont.fr', 'x-forwarded-proto': 'https' } }),
+    ).toBe('https://maison.dupont.fr');
+    expect(origineDeLaRequete({ secure: true, headers: { host: 'maison.dupont.fr' } })).toBe('https://maison.dupont.fr');
+  });
+
+  it('met l’adresse locale et le jeton de connexion dans le lien', () => {
+    const lien = new URL(
+      buildServerLink({ address: 'https://maison.dupont.fr', local: 'https://192.168.1.20:3443', fingerprint: 'ab', login: 'jeton' }),
+    );
+    expect(lien.searchParams.get('adresse')).toBe('https://maison.dupont.fr');
+    expect(lien.searchParams.get('locale')).toBe('https://192.168.1.20:3443');
+    expect(lien.searchParams.get('connexion')).toBe('jeton');
   });
 });

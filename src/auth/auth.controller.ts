@@ -18,6 +18,9 @@ import { AuthService } from './auth.service';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
 import { LoginDto } from './dto/login.dto';
+import { QrLoginDto } from './dto/qr-login.dto';
+import { ConnexionQrService } from './connexion-qr.service';
+import { origineDeLaRequete } from '../network/network.service';
 import { RefreshDto } from './dto/refresh.dto';
 import { RegisterDto } from './dto/register.dto';
 import { AuthenticatedUser } from './jwt.strategy';
@@ -38,6 +41,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly config: ConfigService,
+    private readonly connexionQr: ConnexionQrService,
   ) {}
 
   /** Pour le navigateur : le jeton de renouvellement part dans le cookie, pas dans la réponse. */
@@ -86,6 +90,30 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     return this.livrer(request, response, await this.auth.login(dto));
+  }
+
+  /**
+   * Le QR code de « Mon compte » : le téléphone qui le scanne trouve le
+   * serveur et ouvre la session de ce compte, sans mot de passe.
+   */
+  @Throttle({ default: { limit: 30, ttl: 900_000 } })
+  @Post('qr')
+  @ApiOperation({ summary: 'QR code pour se connecter sur son téléphone (5 min, usage unique)' })
+  qr(@CurrentUser() user: AuthenticatedUser, @Req() request: Request) {
+    return this.connexionQr.creer(user.id, origineDeLaRequete(request));
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 900_000 } })
+  @Post('qr/login')
+  @ApiOperation({ summary: 'Ouvrir une session avec le jeton du QR code de « Mon compte »' })
+  async qrLogin(
+    @Body() dto: QrLoginDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const { token, ...appareil } = dto;
+    return this.livrer(request, response, await this.connexionQr.echanger(token, appareil));
   }
 
   @Public()

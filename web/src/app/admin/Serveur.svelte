@@ -32,6 +32,8 @@
   }
   interface Serveur {
     address: string;
+    /** L'adresse du réseau de la maison, en secours, quand `address` est un nom de domaine. */
+    localAddress?: string | null;
     fingerprintDisplay: string;
     qrSvg: string;
     health: { database: string; redis: string; mdns: boolean; disk: { free: number; total: number } | null };
@@ -217,11 +219,12 @@
         <div>
           <span class="muet petit">Adresse</span>
           <b>{serveur.address}</b>
+          {#if serveur.localAddress}<span class="muet petit">À la maison, en secours : {serveur.localAddress}</span>{/if}
           <span class="muet petit">Empreinte</span>
           <b class="empreinte">{serveur.fingerprintDisplay}</b>
         </div>
       </div>
-      <p class="muet">Dans l’app : menu ☰ › Serveur, puis « Scanner le QR code du serveur ».</p>
+      <p class="muet">Dans l’app : menu ☰ › Serveur, puis « Scanner le QR code du serveur ». Pour se connecter directement à son compte : Mon compte › Mes appareils › « Connecter mon téléphone ».</p>
     {/if}
   </section>
 

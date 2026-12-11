@@ -82,9 +82,18 @@ export class TokensService {
   }
 
   /**
-   * Rotation : le jeton présenté est consommé et remplacé. Présenter un
-   * jeton déjà remplacé signifie qu'il a été rejoué — donc probablement
-   * volé — et toute la chaîne de l'utilisateur est révoquée.
+   * Rotation : le jeton présenté est consommé et remplacé.
+   *
+   * Un jeton déjà remplacé peut revenir pour deux raisons. La première
+   * est banale : la réponse du renouvellement s'est perdue (réseau mobile
+   * qui décroche), ou deux renouvellements se sont croisés (deux onglets,
+   * deux appels du téléphone). Son successeur n'a alors **jamais servi** :
+   * on en donne un nouveau, et le successeur inutilisé pointe vers lui,
+   * pour que celui des deux que l'appareil a gardé marche encore.
+   *
+   * La seconde est un rejeu — un jeton volé : le successeur a déjà servi.
+   * Seule cette chaîne-là est révoquée, pas les sessions des autres
+   * appareils du compte.
    */
   async rotate(presented: string): Promise<TokenPair> {
     const tokenHash = hashRefreshToken(presented);
@@ -92,7 +101,7 @@ export class TokensService {
       where: { tokenHash },
     });
 
-    if (!stored) {
+    if (!stored || stored.expiresAt <= this.clock.now()) {
       throw AppException.unauthorized(
         ErrorCode.REFRESH_TOKEN_INVALID,
         'Session expirée, reconnectez-vous.',
@@ -100,37 +109,74 @@ export class TokensService {
     }
 
     if (stored.replacedById !== null) {
-      await this.revokeAllForUser(stored.userId);
-      throw AppException.unauthorized(
-        ErrorCode.REFRESH_TOKEN_REUSED,
-        'Session invalidée par mesure de sécurité, reconnectez-vous.',
-      );
+      const successeur = await this.prisma.refreshToken.findUnique({
+        where: { id: stored.replacedById },
+      });
+      const jamaisServi =
+        successeur !== null &&
+        successeur.replacedById === null &&
+        successeur.revokedAt === null &&
+        successeur.expiresAt > this.clock.now();
+      if (!jamaisServi) {
+        await this.revokeChain(stored.id);
+        throw AppException.unauthorized(
+          ErrorCode.REFRESH_TOKEN_REUSED,
+          'Session invalidée par mesure de sécurité, reconnectez-vous.',
+        );
+      }
+      return this.remplacer(successeur, stored.deviceId);
     }
 
-    if (stored.revokedAt !== null || stored.expiresAt <= this.clock.now()) {
+    if (stored.revokedAt !== null) {
       throw AppException.unauthorized(
         ErrorCode.REFRESH_TOKEN_INVALID,
         'Session expirée, reconnectez-vous.',
       );
     }
 
-    const next = await this.issueWithId(stored.userId, stored.deviceId);
+    return this.remplacer(stored, stored.deviceId);
+  }
+
+  /** Émet le jeton suivant et consomme `ancien`. */
+  private async remplacer(
+    ancien: { id: string; userId: string },
+    deviceId: string | null,
+  ): Promise<TokenPair> {
+    const next = await this.issueWithId(ancien.userId, deviceId);
     // « Mes appareils » montre quand chacun a servi pour la dernière fois.
-    if (stored.deviceId) {
+    if (deviceId) {
       await this.prisma.device.updateMany({
-        where: { id: stored.deviceId },
+        where: { id: deviceId },
         data: { lastSeenAt: this.clock.now() },
       });
     }
     await this.prisma.refreshToken.update({
-      where: { id: stored.id },
+      where: { id: ancien.id },
       data: {
         revokedAt: this.clock.now(),
         replacedById: next.refreshTokenId,
       },
     });
-
     return next.pair;
+  }
+
+  /** Révoque un jeton et tous ceux qui l'ont remplacé, à la suite. */
+  private async revokeChain(depuis: string): Promise<void> {
+    const ids: string[] = [];
+    let courant: string | null = depuis;
+    while (courant && ids.length < 1000 && !ids.includes(courant)) {
+      ids.push(courant);
+      const ligne: { replacedById: string | null } | null =
+        await this.prisma.refreshToken.findUnique({
+          where: { id: courant },
+          select: { replacedById: true },
+        });
+      courant = ligne?.replacedById ?? null;
+    }
+    await this.prisma.refreshToken.updateMany({
+      where: { id: { in: ids }, revokedAt: null },
+      data: { revokedAt: this.clock.now() },
+    });
   }
 
   async revoke(presented: string): Promise<void> {

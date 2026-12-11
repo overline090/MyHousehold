@@ -10,7 +10,18 @@
     lastSeenAt: string;
   }
 
+  interface QrDeConnexion {
+    address: string;
+    localAddress: string | null;
+    expiresAt: string;
+    qrSvg: string;
+  }
+
   const ici = monAppareil();
+  let qr = $state<QrDeConnexion | null>(null);
+  let reste = $state(0);
+  let connecte = $state<string | null>(null);
+  let demande = $state(false);
   let appareils = $state<Appareil[] | null>(null);
   let erreur = $state<string | null>(null);
 
@@ -24,6 +35,46 @@
 
   $effect(() => {
     void charger();
+  });
+
+  /**
+   * Le QR code de connexion : le téléphone qui le scanne règle l'adresse
+   * du serveur et ouvre ce compte, sans mot de passe. Cinq minutes, une
+   * seule fois. Tant qu'il est affiché, la liste se relit : un téléphone
+   * qui arrive le fait disparaître.
+   */
+  async function afficherQr() {
+    demande = true;
+    connecte = null;
+    erreur = null;
+    try {
+      qr = await api<QrDeConnexion>('/auth/qr', { method: 'POST' });
+    } catch (e) {
+      erreur = e instanceof ApiError ? e.message : 'Le serveur ne répond pas.';
+    } finally {
+      demande = false;
+    }
+  }
+
+  $effect(() => {
+    if (!qr) return;
+    const fin = new Date(qr.expiresAt).getTime();
+    const avant = new Map((appareils ?? []).map((a) => [a.id, a.lastSeenAt]));
+    const minuteur = setInterval(async () => {
+      reste = Math.max(0, Math.round((fin - Date.now()) / 1000));
+      if (reste === 0) {
+        qr = null;
+        return;
+      }
+      await charger();
+      const nouveau = (appareils ?? []).find((a) => a.id !== ici && avant.get(a.id) !== a.lastSeenAt && telephone(a));
+      if (nouveau) {
+        connecte = nouveau.name ?? 'Le téléphone';
+        qr = null;
+      }
+    }, 3000);
+    reste = Math.max(0, Math.round((fin - Date.now()) / 1000));
+    return () => clearInterval(minuteur);
   });
 
   async function deconnecter(id: string) {
@@ -55,6 +106,23 @@
 
 {#if erreur}<div class="encadre alerte">{erreur}</div>{/if}
 
+<section class="carte telephone">
+  <div class="texte">
+    <h3>Connecter mon téléphone</h3>
+    {#if qr}
+      <p>Dans l’app MyHousehold, scannez ce QR code (au premier lancement, « Scanner le QR code du serveur » ; sinon menu ☰ › Serveur). L’adresse du serveur est réglée et votre compte s’ouvre, sans mot de passe.</p>
+      <p class="muet detail">Adresse : {qr.address}{#if qr.localAddress} · à la maison, en secours : {qr.localAddress}{/if}</p>
+      <p class="muet detail">Valable encore {Math.floor(reste / 60)} min {String(reste % 60).padStart(2, '0')} s, une seule fois. Ne le montrez à personne : il ouvre votre compte.</p>
+      <button onclick={() => (qr = null)}>Masquer</button>
+    {:else}
+      {#if connecte}<p class="ok">{connecte} est connecté à votre compte.</p>{/if}
+      <p class="muet">Un QR code à scanner avec l’app : il règle l’adresse du serveur (son nom de domaine s’il en a un) et ouvre votre compte sur le téléphone, sans retaper le mot de passe.</p>
+      <button class="primaire" onclick={afficherQr} disabled={demande}>{demande ? 'Préparation…' : 'Afficher le QR code'}</button>
+    {/if}
+  </div>
+  {#if qr}<div class="qr" aria-label="QR code de connexion">{@html qr.qrSvg}</div>{/if}
+</section>
+
 <div class="tableau" role="table" aria-label="Mes appareils">
   <div class="rang titres" role="row"><span class="c-nom">Appareil</span><span class="c-vu">Dernière activité</span><span class="c-act"></span></div>
   {#each appareils ?? [] as a (a.id)}
@@ -82,6 +150,55 @@
 </div>
 
 <style>
+  .telephone {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    margin-bottom: 16px;
+  }
+
+  .telephone .texte {
+    flex: 1;
+  }
+
+  .telephone h3 {
+    margin-top: 0;
+  }
+
+  .ok {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .detail {
+    font-size: 13px;
+  }
+
+  .qr {
+    width: 200px;
+    flex: none;
+    background: #fff;
+    border-radius: 8px;
+    padding: 6px;
+  }
+
+  .qr :global(svg) {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  @media (max-width: 640px) {
+    .telephone {
+      flex-direction: column-reverse;
+      align-items: stretch;
+    }
+
+    .qr {
+      align-self: center;
+    }
+  }
+
   .tableau {
     background: var(--surface);
     border: 1px solid var(--trait);

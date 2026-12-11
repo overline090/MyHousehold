@@ -179,7 +179,7 @@ export class SetupService implements OnModuleInit {
     }
   }
 
-  async createPairing(purpose: SetupPairingPurpose) {
+  async createPairing(purpose: SetupPairingPurpose, origine?: string) {
     const code = `${generateInviteCode().slice(0, 4)}-${generateInviteCode().slice(0, 4)}`;
     const pairing = await this.prisma.setupPairing.create({
       data: {
@@ -190,12 +190,14 @@ export class SetupService implements OnModuleInit {
       select: { code: true, purpose: true, expiresAt: true },
     });
 
-    // Ce que le QR code encode : l'adresse du serveur sur le réseau de
-    // la maison, l'empreinte de son certificat et le code. Avec lui,
-    // l'app vérifie le serveur sans rien demander.
-    const address = this.network.localAddress();
+    // Ce que le QR code encode : l'adresse du serveur (son nom de
+    // domaine s'il en a un, le réseau de la maison en secours),
+    // l'empreinte de son certificat et le code. Avec lui, l'app vérifie
+    // le serveur sans rien demander.
+    const { address, local } = this.network.adressesDuTelephone(origine);
     const link = buildServerLink({
       address,
+      local,
       fingerprint: this.network.fingerprint,
       code,
     });

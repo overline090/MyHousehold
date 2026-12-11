@@ -47,7 +47,9 @@ describe('Le port des fiches', () => {
   });
 
   it('prend l’adresse publique seulement en HTTPS sous un vrai nom', () => {
-    expect(adressePubliqueUtilisable('https://maison.example.org')).toBe(true);
+    expect(adressePubliqueUtilisable('https://maison.dupont.fr')).toBe(true);
+    // L'exemple de .env.example n'est pas une vraie adresse.
+    expect(adressePubliqueUtilisable('https://household.example.com')).toBe(false);
     expect(adressePubliqueUtilisable('https://192.168.1.20:3443')).toBe(false);
     expect(adressePubliqueUtilisable('http://maison.example.org')).toBe(false);
     expect(adressePubliqueUtilisable('https://serveur.local:3443')).toBe(false);

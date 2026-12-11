@@ -51,6 +51,8 @@ Codes HTTP : `200` lecture, `201` création, `204` suppression, `400` validation
 | `POST` | `/auth/login` | `{ username, password, deviceId, deviceName }` |
 | `POST` | `/auth/refresh` | Échange et **rotation** du refresh token |
 | `POST` | `/auth/logout` | Révoque le refresh token de cet appareil |
+| `POST` | `/auth/qr` | QR code pour se connecter sur son téléphone (connecté ; 5 min, usage unique) |
+| `POST` | `/auth/qr/login` | `{ token, deviceId?, deviceName?, appVersion? }` → même réponse que `login` |
 | `GET` | `/auth/me` | Profil, statut et droits effectifs |
 
 `POST /auth/login` →
@@ -82,8 +84,34 @@ personne n'a à y donner son adresse. Identifiant déjà pris : `409 USERNAME_AL
 Il n'y a **pas de liste de foyers** : un serveur sert un seul foyer, le client n'a
 donc rien à choisir et aucune route ne porte d'identifiant de foyer.
 
-Access token : 15 min, porté par `Authorization: Bearer`. Refresh : 60 jours, rotatif
-— sa réutilisation après rotation révoque toute la chaîne (détection de vol).
+Access token : 15 min, porté par `Authorization: Bearer`. Refresh : 60 jours, rotatif.
+Un jeton déjà remplacé qui revient n'est pas forcément volé : la réponse du
+renouvellement a pu se perdre (réseau mobile), ou deux renouvellements se croiser (deux
+onglets). Si son successeur **n'a jamais servi**, le serveur en donne un nouveau et le
+successeur inutilisé y mène aussi. Si le successeur a déjà servi, c'est un rejeu :
+`401 REFRESH_TOKEN_REUSED`, et **cette chaîne-là** est révoquée — pas les sessions des
+autres appareils du compte. (Avant la 0.17.0, toute la chaîne de l'utilisateur tombait :
+un double renouvellement du site déconnectait aussi le téléphone.)
+
+**Connexion par QR code** — `POST /auth/qr` rend `{ address, localAddress, expiresAt,
+link, qrSvg }`. Le lien est celui du QR code du serveur, avec en plus
+`connexion=<jeton>` : 256 bits aléatoires, valables 5 minutes et une seule fois, dont
+seule l'empreinte SHA-256 est gardée (Redis). L'app qui le scanne règle l'adresse du
+serveur et appelle `POST /auth/qr/login` : la session s'ouvre sans mot de passe. Jeton
+expiré ou déjà servi : `401 INVALID_CREDENTIALS`. Limite : 10 / 15 min par IP.
+
+**Adresse des QR codes du serveur** (assistant, Administration › Serveur, Mon compte) :
+
+    myhousehold://serveur?adresse=https://maison.dupont.fr&empreinte=<sha-256>&locale=https://192.168.1.20:3443[&code=…][&connexion=…]
+
+`adresse` est le **nom de domaine** du serveur, sous-domaine compris, quand il en a
+un : celui par lequel la page est ouverte (en-têtes `X-Forwarded-Host` /
+`X-Forwarded-Proto` derrière un reverse proxy), sinon `MH_PUBLIC_URL` — s'il s'agit
+d'une adresse HTTPS sous un vrai nom (ni IP, ni `.local`, ni `example.com`). `locale`
+porte alors l'adresse du réseau de la maison, que l'app essaie si le nom ne répond pas.
+Sans nom de domaine, `adresse` est l'adresse de la maison et `locale` est absent.
+Derrière un reverse proxy au certificat reconnu, l'app se fie à l'autorité de
+certification pour ce nom ; l'empreinte sert à l'adresse locale.
 
 L'interface web utilise les mêmes routes, en s'annonçant par l'en-tête
 `X-MH-Client: web` : le jeton de renouvellement ne figure alors pas dans la réponse, il
@@ -98,6 +126,7 @@ Limites de débit, par IP et par route :
 | `POST /auth/login` | 5 / 15 min | Seule porte réellement exposée à la force brute |
 | `POST /auth/register` | 20 / 1 h | Un foyer qui s'installe crée cinq ou six comptes d'affilée derrière la même IP familiale : la limite de la connexion bloquait le dernier arrivé |
 | `POST /auth/refresh` | 30 / 15 min | Appelé automatiquement par chaque appareil |
+| `POST /auth/qr/login` | 10 / 15 min | Un jeton de 256 bits ne se devine pas ; la limite coupe court aux essais |
 | tout le reste | 300 / min | Garde-fou général |
 
 ## Mon compte

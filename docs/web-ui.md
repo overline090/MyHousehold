@@ -37,6 +37,14 @@ La session du navigateur passe par un cookie `HttpOnly` (voir [api.md](api.md)) 
 jeton d'accès vit en mémoire de la page, et recharger la page reprend la session sans
 redemander le mot de passe.
 
+**Connecter son téléphone.** Mon compte › Mes appareils › « Connecter mon téléphone »
+affiche, à la demande, un QR code valable 5 minutes et une seule fois. Scanné dans
+l'app, il règle l'adresse du serveur — son nom de domaine, sous-domaine compris, s'il
+en a un ; l'adresse de la maison en secours — et ouvre le compte sans mot de passe. La
+page relit la liste des appareils toutes les 3 secondes et masque le QR code dès que le
+téléphone est arrivé. Le QR code d'Administration › Serveur porte lui aussi le nom de
+domaine.
+
 **L'accueil en tuiles.** En mode Personnaliser, chaque tuile se redimensionne à la
 souris par son coin, son bord droit ou son bord bas. La largeur se cale sur les 12
 colonnes de la grille ; la hauteur s'aimante sur le bas d'une tuile voisine de la même

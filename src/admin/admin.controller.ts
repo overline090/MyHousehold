@@ -11,7 +11,9 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AppException } from '../common/errors/app.exception';
 import { ErrorCode } from '../common/errors/error-codes';
@@ -30,7 +32,7 @@ import QRCode from 'qrcode';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { RedisService } from '../common/redis/redis.service';
-import { NetworkService } from '../network/network.service';
+import { NetworkService, origineDeLaRequete } from '../network/network.service';
 import { buildServerLink } from '../network/server-link';
 import { displayFingerprint } from '../network/tls';
 import { UsersService } from '../users/users.service';
@@ -63,9 +65,9 @@ export class AdminController {
    */
   @Get('server')
   @ApiOperation({ summary: 'Le serveur : connexion des téléphones, santé, versions des apps' })
-  async server() {
-    const address = this.network.localAddress();
-    const link = buildServerLink({ address, fingerprint: this.network.fingerprint });
+  async server(@Req() requete: Request) {
+    const { address, local } = this.network.adressesDuTelephone(origineDeLaRequete(requete));
+    const link = buildServerLink({ address, local, fingerprint: this.network.fingerprint });
     const essai = async (sonde: () => Promise<boolean>) => {
       try {
         return (await sonde()) ? 'up' : 'down';
@@ -90,6 +92,7 @@ export class AdminController {
       : [];
     return {
       address,
+      localAddress: local,
       fingerprint: this.network.fingerprint,
       fingerprintDisplay: displayFingerprint(this.network.fingerprint),
       link,

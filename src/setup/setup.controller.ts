@@ -1,4 +1,6 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
+import { origineDeLaRequete } from '../network/network.service';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../auth/decorators/public.decorator';
@@ -50,8 +52,8 @@ export class SetupController {
 
   @Post('pairing')
   @ApiOperation({ summary: 'Créer un code d’appariement pour le téléphone' })
-  createPairing(@Body() dto: CreatePairingDto) {
-    return this.setup.createPairing(dto.purpose);
+  createPairing(@Body() dto: CreatePairingDto, @Req() requete: Request) {
+    return this.setup.createPairing(dto.purpose, origineDeLaRequete(requete));
   }
 
   @Get('pairing/:code')

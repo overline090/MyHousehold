@@ -184,6 +184,30 @@ export class AuthService {
     );
   }
 
+  /**
+   * Une session ouverte sans mot de passe, par le QR code de « Mon
+   * compte » : le jeton à usage unique a déjà été vérifié.
+   */
+  async openForUser(
+    userId: string,
+    device: { deviceId?: string; deviceName?: string; appVersion?: string },
+  ): Promise<SessionResponse> {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: SELECTION_COMPTE,
+    });
+    if (!user) {
+      throw AppException.unauthorized(
+        ErrorCode.INVALID_CREDENTIALS,
+        'Ce QR code n’est plus valable : affichez-en un nouveau.',
+      );
+    }
+    const deviceId = device.deviceId
+      ? await this.upsertDevice(user.id, device.deviceId, device.deviceName, device.appVersion)
+      : null;
+    return this.buildSession(user, await this.tokens.issue(user.id, deviceId));
+  }
+
   refresh(refreshToken: string): Promise<TokenPair> {
     return this.tokens.rotate(refreshToken);
   }
