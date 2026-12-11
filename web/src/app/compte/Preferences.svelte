@@ -60,6 +60,22 @@
   </section>
 
   <section class="carte">
+    <h3>Tâches</h3>
+    <label class="interrupteur-ligne">
+      <input
+        type="checkbox"
+        checked={preferences.valeurs.tachesParGroupe ?? false}
+        onchange={(e) => changer({ tachesParGroupe: (e.currentTarget as HTMLInputElement).checked })}
+      />
+      Ranger les tâches par groupe sur toutes les pages
+    </label>
+    <p class="muet">
+      Sur l’accueil et dans l’agenda aussi, les tâches se suivent groupe par groupe, sous le nom, l’icône et la couleur de
+      leur groupe. La page Tâches les range toujours ainsi.
+    </p>
+  </section>
+
+  <section class="carte">
     <h3>Langue et dates</h3>
     <div class="ligne-info"><span>Langue</span><span class="muet">Français</span></div>
     <div class="ligne-info"><span>Heures</span><span class="muet">24 h</span></div>

@@ -25,9 +25,11 @@ import {
   assertChampsCoherents,
   assertRecurrenceRequise,
   assertRotationApplicable,
+  assertHeureAvecDate,
 } from './task-kind';
 import {
   assertValidRrule,
+  dueInstant,
   generateOccurrences,
   LocalDate,
   shiftDays,
@@ -100,6 +102,7 @@ export class TasksService {
       dueDate: dto.dueDate,
     });
     assertRecurrenceRequise(kind, rrule);
+    assertHeureAvecDate(kind, dto.dueDate, dto.dueTime);
     if (rrule) {
       assertValidRrule(rrule);
     }
@@ -630,6 +633,7 @@ export class TasksService {
         assignmentMode: true,
         startsOn: true,
         dueDate: true,
+        dueTime: true,
         assignees: { select: { userId: true }, orderBy: { position: 'asc' } },
       },
     });
@@ -637,6 +641,20 @@ export class TasksService {
     if (!existing) {
       throw AppException.notFound("Cette tâche n'existe pas.");
     }
+
+    // Ponctuelle ou longue : retirer la date limite retire aussi l'heure.
+    const sansDateLimite = existing.kind !== TaskKind.SCHEDULED && dto.dueDate === null;
+    const dueTime = sansDateLimite ? null : dto.dueTime;
+    if (existing.kind !== TaskKind.SCHEDULED && dueTime) {
+      const date =
+        dto.dueDate === undefined ? existing.dueDate && toLocalDate(existing.dueDate) : dto.dueDate;
+      assertHeureAvecDate(existing.kind, date, dueTime);
+    }
+    const echeanceChangee =
+      existing.kind === TaskKind.ONE_OFF &&
+      ((dto.dueDate !== undefined &&
+        (dto.dueDate ?? null) !== (existing.dueDate && toLocalDate(existing.dueDate))) ||
+        (dueTime !== undefined && (dueTime ?? null) !== existing.dueTime));
 
     if (existing.kind === TaskKind.LONG) {
       const debut =
@@ -698,7 +716,7 @@ export class TasksService {
           groupId: dto.groupId === undefined ? undefined : dto.groupId,
           priority: dto.priority,
           rrule,
-          dueTime: dto.dueTime,
+          dueTime,
           graceHours: dto.graceHours,
           maxIntervalSeconds: dto.maxIntervalSeconds,
           warnRatio: dto.warnRatio,
@@ -730,6 +748,17 @@ export class TasksService {
           dueAt: { gt: this.clock.now() },
         },
       });
+
+      // Ponctuelle : sa seule échéance suit la nouvelle date limite, même
+      // si elle était sans date ou déjà passée. Une tâche faite reste faite.
+      if (echeanceChangee) {
+        await tx.taskOccurrence.deleteMany({
+          where: {
+            taskId,
+            status: { in: [OccurrenceStatus.PENDING, OccurrenceStatus.MISSED] },
+          },
+        });
+      }
     });
 
     await this.materializeDefinition(taskId);
@@ -902,6 +931,8 @@ export class TasksService {
     id: string;
     householdId: string;
     dueDate: Date | null;
+    dueTime: string | null;
+    household: { timezone: string };
     assignmentMode: AssignmentMode;
     assignees: { userId: string }[];
   }): Promise<number> {
@@ -920,7 +951,10 @@ export class TasksService {
         // Sans date limite, l'occurrence n'en porte pas : « un jour »
         // est une réponse acceptable, et elle attendra dans la liste.
         scheduledFor: task.dueDate,
-        dueAt: task.dueDate ? finDeJournee(task.dueDate) : null,
+        // L'heure limite si elle est dite, sinon la fin du jour, chez le foyer.
+        dueAt: task.dueDate
+          ? dueInstant(toLocalDate(task.dueDate), task.dueTime, task.household.timezone)
+          : null,
         assigneeId: assigneeForOrdinal(
           task.assignmentMode,
           task.assignees.map((a) => a.userId),
@@ -1219,16 +1253,6 @@ function shapeTask(
         }
       : {}),
   };
-}
-
-/**
- * Une tâche « du jour » n'est pas en retard à 00 h 01 : son échéance est
- * la fin de la journée locale. Faute de connaître ici le fuseau du
- * foyer, on prend la fin de la journée UTC, ce qui décale d'au plus
- * quelques heures une date limite déjà approximative.
- */
-function finDeJournee(jour: Date): Date {
-  return new Date(jour.getTime() + 24 * 3600 * 1000 - 1000);
 }
 
 /** Une colonne `date` PostgreSQL revient en Date à minuit UTC. */

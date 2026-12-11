@@ -11,7 +11,7 @@
   import FicheTache from './FicheTache.svelte';
   import NouveauGroupe from './NouveauGroupe.svelte';
   import { etatLongue, jourCourt, maSaisieDuJour } from './longues';
-  import { decaler, ecartEnJours, prochaineFoisEnClair, prochainesFois, repetitionEnClair } from './regles';
+  import { decaler, ecartEnJours, limiteEnClair, prochaineFoisEnClair, prochainesFois, repetitionEnClair } from './regles';
 
   /** Toutes les tâches du foyer, rangées par groupe, avec leur règle en clair. */
   const fuseau = $derived(session.foyer?.timezone ?? 'Europe/Paris');
@@ -111,9 +111,8 @@
       case 'BACKGROUND':
         return t.maxIntervalSeconds ? `À refaire dans les ${joursEnClair(t.maxIntervalSeconds)}` : 'Compte le temps écoulé';
       case 'LONG':
-        return t.dueDate ? `Avant le ${jourCourt(t.dueDate, aujourdHui)}` : 'Sans date limite';
       case 'ONE_OFF':
-        return t.dueDate ? `Avant le ${new Date(`${t.dueDate}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}` : 'Sans date limite';
+        return t.dueDate ? `Avant le ${limiteEnClair(t.dueDate, t.dueTime, aujourdHui, true)}` : 'Sans date limite';
     }
   }
 

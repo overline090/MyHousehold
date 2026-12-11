@@ -85,4 +85,13 @@ export class PreferencesDto {
   @IsOptional()
   @IsBoolean()
   recurrentesAccueil?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Les tâches rangées par groupe sur toutes les pages (accueil, agenda…), et pas seulement dans Tâches.',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  tachesParGroupe?: boolean;
 }

@@ -1,12 +1,13 @@
 <script lang="ts">
   import { ApiError } from '../../lib/api';
   import Icone from '../../lib/Icone.svelte';
+  import PastilleGroupe from '../../lib/PastilleGroupe.svelte';
   import { api } from '../../lib/session.svelte';
   import type { Membre } from '../accueil/donnees';
   import Photo from '../Photo.svelte';
   import EditeurDetails from './EditeurDetails.svelte';
   import type { Groupe, ModeQui, Sorte, Tache } from './donnees';
-  import { dateEnClair, heureCourte, JOURS, JOURS_COURTS, prochainesFois, type Jour, type Repetition } from './regles';
+  import { dateEnClair, heureCourte, JOURS, JOURS_COURTS, limiteEnClair, prochainesFois, type Jour, type Repetition } from './regles';
 
   /**
    * La fiche d'une tâche, en panneau : la créer ou la modifier. Le type
@@ -77,6 +78,8 @@
   let premier = $state(depart?.startsOn ?? (depart ? depart.createdAt.slice(0, 10) : ceJour));
   let delaiJours = $state<number | null>(depart?.maxIntervalSeconds ? Math.round(depart.maxIntervalSeconds / 86_400) : 14);
   let dateLimite = $state(depart?.dueDate ?? '');
+  /** Ponctuelle et longue : l'heure limite, avec la date limite ; vide, jusqu'à la fin du jour. */
+  let heureLimite = $state(depart && depart.kind !== 'SCHEDULED' ? (depart.dueTime ?? '') : '');
   /** De fond et longue : le jour où elle commence ; vide, tout de suite. */
   let commence = $state(depart && depart.kind !== 'SCHEDULED' ? (depart.startsOn ?? '') : '');
   let groupe = $state(depart?.group?.id ?? '');
@@ -184,9 +187,11 @@
       corps.startsOn = commence || null;
     } else if (sorte === 'LONG') {
       corps.dueDate = dateLimite || null;
+      corps.dueTime = (dateLimite && heureLimite) || null;
       corps.startsOn = commence || null;
     } else {
       corps.dueDate = dateLimite || null;
+      corps.dueTime = (dateLimite && heureLimite) || null;
     }
     try {
       await api(depart ? `/tasks/${depart.id}` : '/tasks', {
@@ -364,40 +369,69 @@
           commence ? 'Avant ce jour, elle attend, grisée.' : 'On peut y travailler dès aujourd’hui.',
         )}
       {/if}
-      <label class="champ">
-        Date limite
+      <div class="champ">
+        <span>Date limite</span>
         <div class="ligne-saisie">
-          <input type="date" bind:value={dateLimite} />
+          <input type="date" bind:value={dateLimite} aria-label="Date limite" />
           {#if dateLimite}
-            <button type="button" class="lien" onclick={() => (dateLimite = '')}>Sans date limite</button>
+            à
+            <input type="time" bind:value={heureLimite} aria-label="Heure limite" />
+            {#if heureLimite}
+              <button type="button" class="lien" onclick={() => (heureLimite = '')}>Fin de journée</button>
+            {/if}
           {:else}
             <span class="muet">sans date limite</span>
           {/if}
         </div>
+        {#if dateLimite}
+          <span class="limite" aria-live="polite">
+            <Icone nom="horloge" taille={15} />
+            À finir avant le {limiteEnClair(dateLimite, heureLimite, aujourdHui).replace(/^./, (c) => c.toLowerCase())}
+          </span>
+          <button type="button" class="lien gauche" onclick={() => ((dateLimite = ''), (heureLimite = ''))}>Retirer la date limite</button>
+        {/if}
         {#if sorte === 'LONG'}
           <span class="muet aide">
             Chaque jour, on note qu’on y a travaillé ; on la déclare terminée quand elle l’est. Orange une semaine avant
             la date limite, rouge après.
           </span>
         {/if}
-      </label>
+      </div>
     {/if}
 
-    <div class="deux">
-      <label class="champ">
-        Groupe
-        <select bind:value={groupe}>
-          <option value="">Sans groupe</option>
-          {#each groupes as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
-        </select>
-      </label>
-      <label class="champ">
-        Priorité
-        <select bind:value={prio}>
-          {#each PRIORITES as [valeur, libelle] (valeur)}<option value={valeur}>{libelle}</option>{/each}
-        </select>
-      </label>
+    <div class="champ">
+      <span id="titre-groupe">Groupe</span>
+      <div class="groupes" role="radiogroup" aria-labelledby="titre-groupe">
+        <button type="button" role="radio" class="groupe" class:actif={!groupe} aria-checked={!groupe} onclick={() => (groupe = '')}>
+          <span class="icone-groupe"><PastilleGroupe color="#c9d3d0" taille={26} /></span>
+          <span class="nom-groupe">Sans groupe</span>
+          {#if !groupe}<Icone nom="coche" taille={16} />{/if}
+        </button>
+        {#each groupes as g (g.id)}
+          <button
+            type="button"
+            role="radio"
+            class="groupe"
+            class:actif={groupe === g.id}
+            aria-checked={groupe === g.id}
+            style:--couleur-groupe={g.color}
+            onclick={() => (groupe = g.id)}
+          >
+            <span class="icone-groupe"><PastilleGroupe color={g.color} icon={g.icon} taille={26} /></span>
+            <span class="nom-groupe">{g.name}</span>
+            <span class="couleur" style:background={g.color} title="Couleur du groupe" aria-hidden="true"></span>
+            {#if groupe === g.id}<Icone nom="coche" taille={16} />{/if}
+          </button>
+        {/each}
+      </div>
     </div>
+
+    <label class="champ">
+      Priorité
+      <select bind:value={prio}>
+        {#each PRIORITES as [valeur, libelle] (valeur)}<option value={valeur}>{libelle}</option>{/each}
+      </select>
+    </label>
 
     <div class="champ">
       <span>Qui</span>
@@ -696,13 +730,71 @@
     letter-spacing: 0.04em;
   }
 
-  .deux {
+  /* Les groupes, l'un sous l'autre : icône, nom, couleur. */
+  .groupes {
     display: flex;
-    gap: 12px;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 280px;
+    overflow: auto;
+    padding: 2px;
   }
 
-  .deux .champ {
+  .groupe {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 6px 12px 6px 8px;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--encre);
+    border-radius: var(--rayon);
+  }
+
+  .groupe.actif {
+    border-color: var(--couleur-groupe, var(--accent));
+    box-shadow: inset 4px 0 0 var(--couleur-groupe, var(--accent));
+    background: color-mix(in srgb, var(--couleur-groupe, var(--accent)) 10%, var(--surface));
+    font-weight: 600;
+  }
+
+  /* Même place pour l'icône, qu'il y en ait une ou un simple point. */
+  .icone-groupe {
+    flex: none;
+    width: 26px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .nom-groupe {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .couleur {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--trait-net);
+  }
+
+  .limite {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--encre);
+  }
+
+  button.gauche {
+    align-self: flex-start;
   }
 
   .membres {

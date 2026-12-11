@@ -90,6 +90,22 @@ export function heureCourte(heure: string | null | undefined): string | null {
   return m === '00' ? `${Number(h)} h` : `${Number(h)} h ${m}`;
 }
 
+/**
+ * La date limite d'une tâche ponctuelle ou longue, avec son heure si elle
+ * en a une : « Samedi 13 décembre à 18 h », ou « Samedi 13 décembre, fin
+ * de journée ». `court` : « 13 décembre à 18 h », pour une ligne de liste.
+ */
+export function limiteEnClair(
+  dueDate: string,
+  dueTime: string | null | undefined,
+  reference?: string,
+  court = false,
+): string {
+  const jour = court ? dateEnClair(dueDate, reference).split(' ').slice(1).join(' ') : dateEnClair(dueDate, reference);
+  const heure = heureCourte(dueTime);
+  return heure ? `${jour} à ${heure}` : court ? jour : `${jour}, fin de journée`;
+}
+
 /** « Tous les 3 jours, 19 h », « Chaque lundi et jeudi »… */
 export function repetitionEnClair(r: Repetition | null, heure?: string | null): string {
   const h = heureCourte(heure);

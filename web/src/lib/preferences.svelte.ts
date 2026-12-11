@@ -19,6 +19,8 @@ export interface Preferences {
   apparence?: 'auto' | 'clair' | 'sombre';
   /** Les tâches récurrentes sur l'accueil ; absent, oui. */
   recurrentesAccueil?: boolean;
+  /** Les tâches rangées par groupe sur toutes les pages ; absent, non (Tâches les range toujours ainsi). */
+  tachesParGroupe?: boolean;
 }
 
 /** Les préférences du compte : elles le suivent d'un appareil à l'autre. */

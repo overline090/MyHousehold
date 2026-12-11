@@ -77,5 +77,7 @@ export interface Instance {
   isAllDay: boolean;
   isRecurring: boolean;
   visibility: 'HOUSEHOLD' | 'PRIVATE';
+  /** IMPORTED : venu d'un agenda externe, en lecture seule. */
+  source?: 'LOCAL' | 'IMPORTED';
   attendees: { id: string; firstName: string; lastName: string }[];
 }

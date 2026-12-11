@@ -50,6 +50,8 @@
     sante: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
     oeil: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     goutte: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+    horloge: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    toise: '<path d="M7 3v18M7 3h4M7 7h3M7 11h4M7 15h3M7 19h4"/><circle cx="16" cy="6" r="2"/><path d="M16 9v6M13.5 21l2.5-6 2.5 6M13 12h6"/>',
     cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   } as const;
   export type NomIcone = keyof typeof ICONES;

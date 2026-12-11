@@ -15,7 +15,10 @@
     semainesDuMois,
     type Instance,
   } from './calendrier';
+  import FicheImportee from './FicheImportee.svelte';
   import FicheRendezVous from './FicheRendezVous.svelte';
+  import TitreDeGroupe from '../../lib/TitreDeGroupe.svelte';
+  import { chargerOrdreDesGroupes, parGroupe, rangerParGroupe, type GroupeDeTache } from '../../lib/groupes.svelte';
 
   /** Le mois en grand, et le jour choisi à droite ; la semaine, le jour, ou la liste. */
   interface EcheanceDuJour {
@@ -26,6 +29,7 @@
     dueAt: string | null;
     status: string;
     priority: number;
+    group?: GroupeDeTache | null;
     assignee: { id: string; firstName: string } | null;
   }
   type Vue = 'mois' | 'semaine' | 'jour' | 'liste';
@@ -43,6 +47,19 @@
   let erreur = $state<string | null>(null);
   let fiche = $state<{ id: string | null; jour: string } | null>(null);
   let tacheOuverte = $state<string | null>(null);
+  /** Un rendez-vous importé, ouvert en détail (lecture seule). */
+  let importe = $state<string | null>(null);
+
+  /** Ranger les tâches du jour par groupe, si je l'ai choisi dans mes préférences. */
+  const enGroupes = $derived(rangerParGroupe());
+  $effect(() => {
+    if (enGroupes) void chargerOrdreDesGroupes();
+  });
+
+  function ouvrirRendezVous(r: Instance, jour: string) {
+    if (r.source === 'IMPORTED') importe = r.appointmentId;
+    else fiche = { id: r.appointmentId, jour };
+  }
 
   const semaines = $derived(semainesDuMois(choisi, debut));
   const plage = $derived.by((): [string, string] => {
@@ -174,45 +191,59 @@
   }
 </script>
 
+{#snippet elementRdv(r: Instance, j: string)}
+  <button class="element" onclick={() => ouvrirRendezVous(r, j)}>
+    <span class="heure">{heureDe(r)}</span>
+    <span class="trait" style:background={couleurDe(r)}></span>
+    <span class="quoi">
+      <b>{r.title}</b>
+      <span class="muet">
+        {[r.location, r.attendees.map((a) => a.firstName).join(', ')].filter(Boolean).join(' — ')}
+        {r.visibility === 'PRIVATE' ? ' · privé' : ''}{r.isRecurring ? ' · se répète' : ''}{r.source === 'IMPORTED' ? ' · importé' : ''}
+      </span>
+    </span>
+  </button>
+{/snippet}
+
+{#snippet elementTache(o: EcheanceDuJour, heure: string)}
+  <button class="element tache" onclick={() => (tacheOuverte = o.taskId)}>
+    <span class="heure">{heure === '99' ? 'Journée' : heure}</span>
+    <span class="trait" style:background={niveauDe(o.priority).couleur}></span>
+    <span class="quoi">
+      <b class:faite={o.status === 'DONE'}>{o.title}</b>
+      <span class="muet">Tâche{o.assignee ? ` — ${o.assignee.firstName}` : ''}{o.status === 'DONE' ? ' · faite' : ''}</span>
+    </span>
+  </button>
+{/snippet}
+
 {#snippet journee(j: string, avecAjout: boolean)}
   {@const contenu = du(j)}
-  {@const elements = [
-    ...contenu.rdv.map((r) => ({ cle: r.appointmentId + r.startAt, cleTri: r.isAllDay ? '00:00' : heureLocale(r.startAt, fuseau), r, o: null })),
-    ...contenu.taches.map((o) => {
-      const h = o.dueAt ? heureLocale(o.dueAt, fuseau) : null;
-      // Une échéance « dans la journée » tombe à 23 h 59 : elle n'a pas d'heure.
-      return { cle: o.id, cleTri: h && !h.endsWith(':59') ? h : '99', r: null, o };
-    }),
-  ].sort((x, y) => x.cleTri.localeCompare(y.cleTri))}
+  {@const rdv = contenu.rdv.map((r) => ({ cle: r.appointmentId + r.startAt, cleTri: r.isAllDay ? '00:00' : heureLocale(r.startAt, fuseau), r, o: null }))}
+  {@const taches = contenu.taches.map((o) => {
+    const h = o.dueAt ? heureLocale(o.dueAt, fuseau) : null;
+    // Une échéance « dans la journée » tombe à 23 h 59 : elle n'a pas d'heure.
+    return { cle: o.id, cleTri: h && !h.endsWith(':59') ? h : '99', r: null, o };
+  })}
+  {@const elements = [...rdv, ...taches].sort((x, y) => x.cleTri.localeCompare(y.cleTri))}
   <div class="journee">
-    {#each elements as e (e.cle)}
-      {#if e.r}
-        {@const r = e.r}
-        <button class="element" onclick={() => (fiche = { id: r.appointmentId, jour: j })}>
-          <span class="heure">{heureDe(r)}</span>
-          <span class="trait" style:background={couleurDe(r)}></span>
-          <span class="quoi">
-            <b>{r.title}</b>
-            <span class="muet">
-              {[r.location, r.attendees.map((a) => a.firstName).join(', ')].filter(Boolean).join(' — ')}
-              {r.visibility === 'PRIVATE' ? ' · privé' : ''}{r.isRecurring ? ' · se répète' : ''}
-            </span>
-          </span>
-        </button>
-      {:else if e.o}
-        {@const o = e.o}
-        <button class="element tache" onclick={() => (tacheOuverte = o.taskId)}>
-          <span class="heure">{e.cleTri === '99' ? 'Journée' : e.cleTri}</span>
-          <span class="trait" style:background={niveauDe(o.priority).couleur}></span>
-          <span class="quoi">
-            <b class:faite={o.status === 'DONE'}>{o.title}</b>
-            <span class="muet">Tâche{o.assignee ? ` — ${o.assignee.firstName}` : ''}{o.status === 'DONE' ? ' · faite' : ''}</span>
-          </span>
-        </button>
-      {/if}
+    {#if enGroupes && taches.length}
+      <!-- Rangées par groupe : les rendez-vous d'abord, puis les tâches groupe par groupe. -->
+      {#each rdv.sort((x, y) => x.cleTri.localeCompare(y.cleTri)) as e (e.cle)}{@render elementRdv(e.r, j)}{/each}
+      {#each parGroupe(taches.sort((x, y) => x.cleTri.localeCompare(y.cleTri)), (e) => e.o.group) as section (section.cle)}
+        <TitreDeGroupe groupe={section.groupe} nombre={section.elements.length} />
+        {#each section.elements as e (e.cle)}{@render elementTache(e.o, e.cleTri)}{/each}
+      {/each}
     {:else}
-      <p class="muet vide">Rien de prévu.</p>
-    {/each}
+      {#each elements as e (e.cle)}
+        {#if e.r}
+          {@render elementRdv(e.r, j)}
+        {:else if e.o}
+          {@render elementTache(e.o, e.cleTri)}
+        {/if}
+      {:else}
+        <p class="muet vide">Rien de prévu.</p>
+      {/each}
+    {/if}
     {#if avecAjout && peutGerer}
       <button class="ajouter-jour" onclick={() => (fiche = { id: null, jour: j })}>+ Rendez-vous ce jour-là</button>
     {/if}
@@ -333,6 +364,10 @@
 
 {#if tacheOuverte}
   <FicheLecture tacheId={tacheOuverte} {membres} onFermer={() => (tacheOuverte = null)} />
+{/if}
+
+{#if importe}
+  <FicheImportee id={importe} onFermer={() => (importe = null)} />
 {/if}
 
 <style>

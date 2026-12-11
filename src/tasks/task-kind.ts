@@ -10,8 +10,9 @@ import { ErrorCode } from '../common/errors/error-codes';
 const CHAMPS_PAR_TYPE: Record<TaskKind, readonly string[]> = {
   [TaskKind.SCHEDULED]: ['rrule', 'dueTime', 'graceHours', 'startsOn', 'endsOn'],
   [TaskKind.BACKGROUND]: ['maxIntervalSeconds', 'warnRatio', 'startsOn'],
-  [TaskKind.ONE_OFF]: ['dueDate'],
-  [TaskKind.LONG]: ['dueDate', 'startsOn'],
+  // L'heure limite (dueTime) précise la date limite : sans date, pas d'heure.
+  [TaskKind.ONE_OFF]: ['dueDate', 'dueTime'],
+  [TaskKind.LONG]: ['dueDate', 'dueTime', 'startsOn'],
 };
 
 const LIBELLE: Record<TaskKind, string> = {
@@ -48,6 +49,20 @@ export function assertChampsCoherents(
       ErrorCode.FIELD_NOT_APPLICABLE,
       `Une tâche ${LIBELLE[kind]} n'a pas de ${hors.join(', ')}.`,
       { kind, fields: hors },
+    );
+  }
+}
+
+/** Une heure limite sans date limite ne dit pas quel jour. */
+export function assertHeureAvecDate(
+  kind: TaskKind,
+  dueDate: unknown,
+  dueTime: unknown,
+): void {
+  if (kind !== TaskKind.SCHEDULED && dueTime && !dueDate) {
+    throw AppException.badRequest(
+      ErrorCode.VALIDATION_FAILED,
+      'Une heure limite va avec une date limite : choisissez aussi le jour.',
     );
   }
 }

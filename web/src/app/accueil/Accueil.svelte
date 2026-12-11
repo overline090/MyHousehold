@@ -1,5 +1,8 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import PastilleGroupe from '../../lib/PastilleGroupe.svelte';
+  import TitreDeGroupe from '../../lib/TitreDeGroupe.svelte';
+  import { chargerOrdreDesGroupes, parGroupe, rangerParGroupe, type GroupeDeTache } from '../../lib/groupes.svelte';
   import { ApiError } from '../../lib/api';
   import { barre } from '../../lib/barre.svelte';
   import Icone from '../../lib/Icone.svelte';
@@ -125,6 +128,23 @@
     void barre.rafraichir;
     void charger();
   });
+
+  /** Ranger les tâches par groupe, si je l'ai choisi dans mes préférences. */
+  const enGroupes = $derived(rangerParGroupe());
+  $effect(() => {
+    if (enGroupes) void chargerOrdreDesGroupes();
+  });
+
+  /** Une ligne de tuile, quelle que soit la sorte de tâche : de quoi la ranger par groupe. */
+  interface Ligne {
+    cle: string;
+    group: GroupeDeTache | null;
+    occ?: Occurrence;
+    fond?: TacheDeFond;
+    longue?: TacheLongue;
+  }
+  const deLOccurrence = (o: Occurrence): Ligne => ({ cle: o.id, group: o.group, occ: o });
+  const deFond = (t: TacheDeFond): Ligne => ({ cle: `fond-${t.id}`, group: t.group, fond: t });
 
   const eau = $derived.by(() => {
     const d = sante?.drinks;
@@ -319,6 +339,59 @@
   <button class="primaire" onclick={terminer}>Terminé</button>
 {/snippet}
 
+{#snippet rangees(lignes: Ligne[], ligne: Snippet<[Ligne]>)}
+  {#if enGroupes}
+    {#each parGroupe(lignes, (l) => l.group) as section (section.cle)}
+      <TitreDeGroupe groupe={section.groupe} nombre={section.elements.length} />
+      {#each section.elements as l (l.cle)}{@render ligne(l)}{/each}
+    {/each}
+  {:else}
+    {#each lignes as l (l.cle)}{@render ligne(l)}{/each}
+  {/if}
+{/snippet}
+
+{#snippet ligneEnRetard(l: Ligne)}
+  {#if l.fond}{@render ligneDeFond(l.fond, true)}{:else if l.occ}{@render ligneOccurrence(l.occ, true)}{/if}
+{/snippet}
+
+{#snippet ligneDuJour(l: Ligne)}
+  {#if l.occ}{@render ligneOccurrence(l.occ, false)}{/if}
+{/snippet}
+
+{#snippet ligneASurveiller(l: Ligne)}
+  {#if l.fond}{@render ligneDeFond(l.fond, false)}{/if}
+{/snippet}
+
+{#snippet ligneEnCours(l: Ligne)}
+  {@const t = l.longue!}
+  {@const etat = etatLongue(t as unknown as Tache, donnees!.aujourdHui, fuseau)}
+  {@const fait = !!maSaisieDuJour(t as unknown as Tache, session.utilisateur?.id, fuseau, donnees!.aujourdHui)}
+  <div class="carte-tache" class:retard={etat.ton === 'rouge'}>
+    <div class="texte">
+      <h3><button class="ouvrir" onclick={() => (ouverte = t.id)}>{t.title}</button></h3>
+      <p class="muet" class:alerte={etat.ton === 'rouge' || etat.ton === 'orange'}>
+        {#if t.group && !enGroupes}<span class="groupe"><PastilleGroupe color={t.group.color} icon={t.group.icon} taille={16} />{t.group.name}</span> ·{/if}
+        {etat.texte}{t.workedDays ? ` · travaillé ${t.workedDays} ${t.workedDays > 1 ? 'jours' : 'jour'}` : ''}
+      </p>
+    </div>
+    <button class="avancer" class:fait disabled={!peutCocher} onclick={() => avancer(t)}>
+      {fait ? '✓ Fait aujourd’hui' : 'Fait aujourd’hui'}
+    </button>
+  </div>
+{/snippet}
+
+{#snippet ligneAutre(l: Ligne)}
+  {@const o = l.occ!}
+  {@const qui = o.assignee ? donnees!.membres.get(o.assignee.id) : undefined}
+  <div class="carte-tache">
+    {#if qui}<Photo membre={qui} taille={28} />{/if}
+    <div class="texte">
+      <h3><button class="ouvrir" onclick={() => (ouverte = o.taskId)}>{o.title}</button></h3>
+      <p class="muet">{o.assignee?.firstName} · {o.dueAt ? (heureEnClair(o.dueAt, fuseau) ?? 'Aujourd’hui') : 'Aujourd’hui'}</p>
+    </div>
+  </div>
+{/snippet}
+
 {#snippet ligneOccurrence(o: Occurrence, enRetard: boolean)}
   {@const p = priorite(o.priority)}
   {@const heure = o.dueAt ? heureEnClair(o.dueAt, fuseau) : null}
@@ -335,11 +408,13 @@
     <div class="texte">
       <h3><button class="ouvrir" onclick={() => (ouverte = o.taskId)}>{o.title}</button></h3>
       <p class="muet" class:alerte={enRetard}>
-        {#if o.group}<span class="groupe"><PastilleGroupe color={o.group.color} icon={o.group.icon} taille={16} />{o.group.name}</span> ·{/if}
+        {#if o.group && !enGroupes}<span class="groupe"><PastilleGroupe color={o.group.color} icon={o.group.icon} taille={16} />{o.group.name}</span> ·{/if}
         {#if enRetard && o.scheduledFor}
           {retardEnClair(o.scheduledFor, donnees!.aujourdHui)}
         {:else if o.status === 'DONE' && o.completedAt}
           Fait à {heureEnClair(o.completedAt, fuseau)}
+        {:else if o.kind === 'ONE_OFF'}
+          {heure ? `À finir avant ${heure}` : 'À finir aujourd’hui'}
         {:else}
           {heure ?? 'Dans la journée'}
         {/if}
@@ -378,8 +453,7 @@
   {#if !donnees}
     <p class="muet">Chargement…</p>
   {:else if id === 'en-retard'}
-    {#each donnees.fondEnRetard as t (t.id)}{@render ligneDeFond(t, true)}{/each}
-    {#each donnees.enRetard as o (o.id)}{@render ligneOccurrence(o, true)}{/each}
+    {@render rangees([...donnees.fondEnRetard.map(deFond), ...donnees.enRetard.map(deLOccurrence)], ligneEnRetard)}
     {#if contenu(id) === 0}<p class="muet">Rien en retard.</p>{/if}
   {:else if id === 'aujourd-hui'}
     {@const faites = donnees.mesTaches.filter((o) => o.status === 'DONE').length}
@@ -389,7 +463,7 @@
       <div><b>{rendezVousDuJour}</b><span class="muet">rendez-vous</span></div>
     </div>
   {:else if id === 'mes-taches'}
-    {#each donnees.mesTaches as o (o.id)}{@render ligneOccurrence(o, false)}{/each}
+    {@render rangees(donnees.mesTaches.map(deLOccurrence), ligneDuJour)}
     {#if donnees.recurrentesMasquees}
       <p class="muet masquees">
         {donnees.recurrentesMasquees}
@@ -398,22 +472,7 @@
       </p>
     {:else if contenu(id) === 0}<p class="muet">Rien pour vous aujourd’hui.</p>{/if}
   {:else if id === 'en-cours'}
-    {#each donnees.enCours as t (t.id)}
-      {@const etat = etatLongue(t as unknown as Tache, donnees.aujourdHui, fuseau)}
-      {@const fait = !!maSaisieDuJour(t as unknown as Tache, session.utilisateur?.id, fuseau, donnees.aujourdHui)}
-      <div class="carte-tache" class:retard={etat.ton === 'rouge'}>
-        <div class="texte">
-          <h3><button class="ouvrir" onclick={() => (ouverte = t.id)}>{t.title}</button></h3>
-          <p class="muet" class:alerte={etat.ton === 'rouge' || etat.ton === 'orange'}>
-            {#if t.group}<span class="groupe"><PastilleGroupe color={t.group.color} icon={t.group.icon} taille={16} />{t.group.name}</span> ·{/if}
-            {etat.texte}{t.workedDays ? ` · travaillé ${t.workedDays} ${t.workedDays > 1 ? 'jours' : 'jour'}` : ''}
-          </p>
-        </div>
-        <button class="avancer" class:fait disabled={!peutCocher} onclick={() => avancer(t)}>
-          {fait ? '✓ Fait aujourd’hui' : 'Fait aujourd’hui'}
-        </button>
-      </div>
-    {/each}
+    {@render rangees(donnees.enCours.map((t) => ({ cle: t.id, group: t.group, longue: t })), ligneEnCours)}
     {#if contenu(id) === 0}<p class="muet">Aucune tâche longue en cours.</p>{/if}
   {:else if id === 'rendez-vous'}
     {#each donnees.rendezVous as r, i (r.appointmentId + r.startAt)}
@@ -430,19 +489,10 @@
     {#if contenu(id) === 0}<p class="muet">Aucun rendez-vous cette semaine.</p>{/if}
     <button class="lien voir" onclick={() => aller('/agenda')}>Voir tout l’agenda ›</button>
   {:else if id === 'a-surveiller'}
-    {#each donnees.aSurveiller as t (t.id)}{@render ligneDeFond(t, false)}{/each}
+    {@render rangees(donnees.aSurveiller.map(deFond), ligneASurveiller)}
     {#if contenu(id) === 0}<p class="muet">Rien à surveiller.</p>{/if}
   {:else if id === 'autres'}
-    {#each donnees.autres as o (o.id)}
-      {@const qui = o.assignee ? donnees.membres.get(o.assignee.id) : undefined}
-      <div class="carte-tache">
-        {#if qui}<Photo membre={qui} taille={28} />{/if}
-        <div class="texte">
-          <h3><button class="ouvrir" onclick={() => (ouverte = o.taskId)}>{o.title}</button></h3>
-          <p class="muet">{o.assignee?.firstName} · {o.dueAt ? (heureEnClair(o.dueAt, fuseau) ?? 'Aujourd’hui') : 'Aujourd’hui'}</p>
-        </div>
-      </div>
-    {/each}
+    {@render rangees(donnees.autres.map(deLOccurrence), ligneAutre)}
     {#if contenu(id) === 0}<p class="muet">Personne d’autre n’a de tâche aujourd’hui.</p>{/if}
   {:else if id === 'a-racheter'}
     {#each aRacheter as a (a.id)}

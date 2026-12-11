@@ -1,5 +1,10 @@
 import { AssignmentMode, TaskKind } from '@prisma/client';
-import { champsHorsType, assertRecurrenceRequise, assertRotationApplicable } from './task-kind';
+import {
+  champsHorsType,
+  assertHeureAvecDate,
+  assertRecurrenceRequise,
+  assertRotationApplicable,
+} from './task-kind';
 
 describe('champsHorsType', () => {
   it('accepte les champs du type demandé', () => {
@@ -66,5 +71,26 @@ describe('assertRotationApplicable', () => {
     expect(() =>
       assertRotationApplicable(TaskKind.BACKGROUND, AssignmentMode.ANYONE),
     ).not.toThrow();
+  });
+});
+
+describe('heure limite des tâches ponctuelles et longues', () => {
+  it('accepte une heure limite avec la date limite', () => {
+    expect(champsHorsType(TaskKind.ONE_OFF, { dueDate: '2026-12-13', dueTime: '18:00' })).toEqual([]);
+    expect(champsHorsType(TaskKind.LONG, { dueDate: '2026-12-13', dueTime: '18:00' })).toEqual([]);
+    expect(() => assertHeureAvecDate(TaskKind.ONE_OFF, '2026-12-13', '18:00')).not.toThrow();
+  });
+
+  it('refuse une heure limite sans date limite', () => {
+    expect(() => assertHeureAvecDate(TaskKind.ONE_OFF, null, '18:00')).toThrow();
+    expect(() => assertHeureAvecDate(TaskKind.LONG, undefined, '18:00')).toThrow();
+  });
+
+  it('laisse les tâches récurrentes avoir une heure sans date limite', () => {
+    expect(() => assertHeureAvecDate(TaskKind.SCHEDULED, undefined, '19:00')).not.toThrow();
+  });
+
+  it('refuse toujours une heure sur une tâche de fond', () => {
+    expect(champsHorsType(TaskKind.BACKGROUND, { dueTime: '18:00' })).toEqual(['dueTime']);
   });
 });

@@ -94,14 +94,15 @@ export class CreateTaskDto {
   rrule?: string;
 
   @ApiPropertyOptional({
-    description: "SCHEDULED : heure locale d'échéance. Absente = toute la journée.",
+    description:
+      "SCHEDULED : heure locale d'échéance. ONE_OFF et LONG : heure limite, avec la date limite. Absente = toute la journée (jusqu'à la fin du jour).",
     example: '19:00',
   })
   @IsOptional()
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
     message: 'dueTime doit être au format HH:mm.',
   })
-  dueTime?: string;
+  dueTime?: string | null;
 
   @ApiPropertyOptional({
     description: "SCHEDULED : délai après l'échéance avant de marquer la tâche manquée.",

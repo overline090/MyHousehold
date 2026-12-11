@@ -8,7 +8,7 @@
   import BlocLongue from './BlocLongue.svelte';
   import DetailsRiches from './DetailsRiches.svelte';
   import type { Tache } from './donnees';
-  import { dateEnClair, ecartEnJours, heureCourte, repetitionEnClair } from './regles';
+  import { dateEnClair, ecartEnJours, heureCourte, limiteEnClair, repetitionEnClair } from './regles';
 
   /**
    * Une tâche ouverte : où elle en est, la valider (« C'est fait »,
@@ -19,12 +19,43 @@
     membres,
     onFermer,
     onModifier,
+    onSupprimee,
   }: {
     tacheId: string;
     membres: Map<string, Membre>;
     onFermer: () => void;
     onModifier?: (t: Tache) => void;
+    /** Après la suppression ; absent, la fiche se ferme. */
+    onSupprimee?: () => void;
   } = $props();
+
+  /** Supprimer se confirme : un premier appui arme, le second supprime. */
+  let confirmerSuppression = $state(false);
+
+  async function supprimer() {
+    if (!t) return;
+    if (!confirmerSuppression) {
+      confirmerSuppression = true;
+      return;
+    }
+    envoi = true;
+    try {
+      await api(`/tasks/${t.id}`, { method: 'DELETE' });
+      signalerUnChangement();
+      (onSupprimee ?? onFermer)();
+    } catch (e) {
+      erreur = e instanceof ApiError ? e.message : 'Le serveur ne répond pas.';
+      envoi = false;
+    }
+  }
+
+  /** La date limite est-elle passée ? À l'heure près si elle en a une. */
+  function limitePassee(dueDate: string, dueTime: string | null): boolean {
+    if (dueDate !== aujourdHui) return dueDate < aujourdHui;
+    if (!dueTime) return false;
+    const maintenant = new Intl.DateTimeFormat('fr-FR', { timeZone: fuseau, hour: '2-digit', minute: '2-digit' }).format(new Date());
+    return maintenant > dueTime;
+  }
 
   interface Personne {
     id: string;
@@ -233,17 +264,28 @@
           {t.kind === 'SCHEDULED'
             ? repetitionEnClair(t.recurrence, t.dueTime)
             : t.kind === 'LONG'
-              ? `Tâche longue${t.dueDate ? ` · avant le ${dateEnClair(t.dueDate, aujourdHui).toLowerCase()}` : ' · sans date limite'}`
+              ? `Tâche longue${t.dueDate ? '' : ' · sans date limite'}`
               : t.kind === 'BACKGROUND'
               ? t.maxIntervalSeconds
                 ? `À refaire dans les ${joursEnClair(t.maxIntervalSeconds)}`
                 : 'Compte le temps écoulé'
               : t.dueDate
-                ? `Avant le ${dateEnClair(t.dueDate, aujourdHui).toLowerCase()}`
+                ? 'Tâche ponctuelle'
                 : 'Sans date limite'}
           {t.assignmentMode === 'ROTATION' ? ' · tour de rôle' : ''}
         </span>
       </div>
+
+      {#if (t.kind === 'ONE_OFF' || t.kind === 'LONG') && t.dueDate}
+        {@const passee = t.kind === 'ONE_OFF' ? limitePassee(t.dueDate, t.dueTime) : false}
+        <div class="limite" class:passee>
+          <Icone nom="horloge" taille={18} />
+          <div>
+            <span class="muet">Date limite</span>
+            <b>{limiteEnClair(t.dueDate, t.dueTime, aujourdHui)}</b>
+          </div>
+        </div>
+      {/if}
 
       {#if t.kind === 'LONG'}
         <BlocLongue tache={t as never} {aujourdHui} {fuseau} onChange={(n) => (t = n as Detail)} />
@@ -324,6 +366,21 @@
   <div class="pied-panneau">
     {#if peutGerer && onModifier && t}
       <button onclick={() => onModifier!(t!)}>Modifier</button>
+    {/if}
+    {#if peutGerer && t}
+      <button
+        class="supprimer"
+        class:confirmer={confirmerSuppression}
+        disabled={envoi}
+        title="Supprimer la tâche : son historique reste, ses prochaines fois disparaissent"
+        onclick={supprimer}
+      >
+        <Icone nom="poubelle" taille={16} />
+        {confirmerSuppression ? 'Oui, supprimer' : 'Supprimer'}
+      </button>
+      {#if confirmerSuppression}
+        <button class="lien garder" onclick={() => (confirmerSuppression = false)}>Garder</button>
+      {/if}
     {/if}
     <span class="espace"></span>
     <button onclick={onFermer}>Fermer</button>
@@ -560,5 +617,50 @@
   .etiquette.basse {
     color: var(--gris);
     border: 1px solid var(--trait);
+  }
+
+  .limite {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--trait);
+    background: var(--surface-douce);
+    color: var(--encre);
+  }
+
+  .limite div {
+    display: flex;
+    flex-direction: column;
+    font-size: 14px;
+  }
+
+  .limite .muet {
+    font-size: 12px;
+  }
+
+  .limite.passee {
+    border-color: var(--rouge);
+    color: var(--rouge);
+  }
+
+  .supprimer {
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--rouge);
+  }
+
+  .supprimer.confirmer {
+    background: var(--rouge);
+    border-color: var(--rouge);
+    color: #fff;
+  }
+
+  button.lien.garder {
+    align-self: center;
+    white-space: nowrap;
   }
 </style>

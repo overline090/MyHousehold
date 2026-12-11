@@ -125,7 +125,40 @@ export class AppointmentsService {
   async findOne(householdId: string, appointmentId: string, userId: string) {
     const appointment = await this.require(householdId, appointmentId);
     this.assertVisible(appointment, userId);
-    return shape(appointment);
+    return { ...shape(appointment), calendar: await this.agendaDOrigine(appointment) };
+  }
+
+  /**
+   * D'où vient un rendez-vous importé : l'agenda, son fournisseur et à qui
+   * il est. De quoi le montrer en détail, et savoir où le modifier.
+   */
+  private async agendaDOrigine(appointment: AppointmentRow) {
+    if (appointment.source !== AppointmentSource.IMPORTED) return null;
+    const lien = await this.prisma.externalEvent.findUnique({
+      where: { appointmentId: appointment.id },
+      select: {
+        account: {
+          select: {
+            id: true,
+            provider: true,
+            displayName: true,
+            accountLabel: true,
+            lastSyncAt: true,
+            user: { select: { id: true, firstName: true } },
+          },
+        },
+      },
+    });
+    if (!lien) return null;
+    const { account } = lien;
+    return {
+      id: account.id,
+      provider: account.provider,
+      name: account.displayName,
+      accountLabel: account.accountLabel,
+      lastSyncAt: account.lastSyncAt,
+      owner: account.user,
+    };
   }
 
   /**
