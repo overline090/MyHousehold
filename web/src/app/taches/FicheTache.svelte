@@ -206,6 +206,12 @@
     }
   }
 
+  /** À l'ouverture, le groupe choisi est visible même s'il est loin dans la liste. */
+  function montrerLeChoix(liste: HTMLElement) {
+    const choisi = liste.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (choisi) liste.scrollTop = choisi.offsetTop - liste.offsetTop - 4;
+  }
+
   async function supprimer() {
     if (!depart) return;
     envoi = true;
@@ -401,7 +407,8 @@
 
     <div class="champ">
       <span id="titre-groupe">Groupe</span>
-      <div class="groupes" role="radiogroup" aria-labelledby="titre-groupe">
+      <!-- Au-delà de quatre éléments (« Sans groupe » compris), la liste défile : le formulaire garde sa longueur. -->
+      <div class="groupes" class:defile={groupes.length + 1 > 4} role="radiogroup" aria-labelledby="titre-groupe" use:montrerLeChoix>
         <button type="button" role="radio" class="groupe" class:actif={!groupe} aria-checked={!groupe} onclick={() => (groupe = '')}>
           <span class="icone-groupe"><PastilleGroupe color="#c9d3d0" taille={26} /></span>
           <span class="nom-groupe">Sans groupe</span>
@@ -735,9 +742,23 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    max-height: 280px;
-    overflow: auto;
     padding: 2px;
+  }
+
+  /* Quatre éléments visibles (44 px + 4 px d'écart chacun), et le haut du
+     cinquième pour montrer qu'il y a une suite ; le reste défile. */
+  .groupes.defile {
+    max-height: calc(4 * 48px + 20px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px;
+    border: 1px solid var(--trait);
+    border-radius: 8px;
+    background: var(--surface-douce);
+  }
+
+  .groupes .groupe {
+    flex: none;
   }
 
   .groupe {
