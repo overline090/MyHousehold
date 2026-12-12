@@ -80,4 +80,6 @@ export interface Instance {
   /** IMPORTED : venu d'un agenda externe, en lecture seule. */
   source?: 'LOCAL' | 'IMPORTED';
   attendees: { id: string; firstName: string; lastName: string }[];
+  /** Pour un rendez-vous importé : sa page chez le fournisseur, pour le propriétaire du compte. */
+  origin?: { provider: 'GOOGLE' | 'CALDAV' | 'ICS_URL'; eventUid: string | null; eventUrl: string | null } | null;
 }

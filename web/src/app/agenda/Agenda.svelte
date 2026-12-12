@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ApiError } from '../../lib/api';
   import { barre } from '../../lib/barre.svelte';
-  import { aLeDroit, api, session } from '../../lib/session.svelte';
+  import { aLeDroit, api, session, toutesLesPages } from '../../lib/session.svelte';
   import { jourDans, type Membre } from '../accueil/donnees';
   import FicheLecture from '../taches/FicheLecture.svelte';
   import {
@@ -56,9 +56,14 @@
     if (enGroupes) void chargerOrdreDesGroupes();
   });
 
+  /**
+   * Un rendez-vous importé s'ouvre dans son agenda d'origine (Google…),
+   * quand le serveur en donne la page ; sinon, en détail ici.
+   */
   function ouvrirRendezVous(r: Instance, jour: string) {
-    if (r.source === 'IMPORTED') importe = r.appointmentId;
-    else fiche = { id: r.appointmentId, jour };
+    if (r.source !== 'IMPORTED') fiche = { id: r.appointmentId, jour };
+    else if (r.origin?.eventUrl) window.open(r.origin.eventUrl, '_blank', 'noopener,noreferrer');
+    else importe = r.appointmentId;
   }
 
   const semaines = $derived(semainesDuMois(choisi, debut));
@@ -83,7 +88,7 @@
         api<Instance[]>(
           `/appointments?from=${du}&to=${au}`,
         ),
-        api<{ data: EcheanceDuJour[] }>(`/occurrences?from=${du}&to=${au}&limit=500`),
+        toutesLesPages<EcheanceDuJour>(`/occurrences?from=${du}&to=${au}&limit=500`),
         api<Membre[]>('/members'),
       ]);
       rendezVous = rdv.sort((a, b) => a.startAt.localeCompare(b.startAt));
@@ -199,7 +204,7 @@
       <b>{r.title}</b>
       <span class="muet">
         {[r.location, r.attendees.map((a) => a.firstName).join(', ')].filter(Boolean).join(' — ')}
-        {r.visibility === 'PRIVATE' ? ' · privé' : ''}{r.isRecurring ? ' · se répète' : ''}{r.source === 'IMPORTED' ? ' · importé' : ''}
+        {r.visibility === 'PRIVATE' ? ' · privé' : ''}{r.isRecurring ? ' · se répète' : ''}{r.source === 'IMPORTED' ? (r.origin?.eventUrl ? ' · importé ↗' : ' · importé') : ''}
       </span>
     </span>
   </button>

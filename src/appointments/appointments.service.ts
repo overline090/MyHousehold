@@ -3,6 +3,7 @@ import {
   ActivityVerb,
   AppointmentSource,
   AppointmentVisibility,
+  CalendarProvider,
   Prisma,
 } from '@prisma/client';
 import { DateTime } from 'luxon';
@@ -55,6 +56,24 @@ export interface AppointmentInstance {
   visibility: AppointmentVisibility;
   source: AppointmentSource;
   attendees: { id: string; firstName: string; lastName: string; response: string }[];
+  /** Pour un rendez-vous importé : de quoi l'ouvrir dans son agenda d'origine. */
+  origin: AppointmentOrigin | null;
+}
+
+export interface AppointmentOrigin {
+  provider: CalendarProvider;
+  /** UID iCalendar : l'app le cherche dans les agendas du téléphone. */
+  eventUid: string | null;
+  /** La page de l'événement chez le fournisseur : seulement pour le propriétaire du compte. */
+  eventUrl: string | null;
+}
+
+/**
+ * Le lien web d'un événement Google porte l'adresse du compte : comme
+ * `accountLabel`, il reste au propriétaire. L'UID ne dit rien de personne.
+ */
+function origineOuvrable(l: { icalUid: string | null; webUrl: string | null }, proprietaire: boolean) {
+  return { eventUid: l.icalUid, eventUrl: proprietaire ? l.webUrl : null };
 }
 
 @Injectable()
@@ -137,6 +156,8 @@ export class AppointmentsService {
     const lien = await this.prisma.externalEvent.findUnique({
       where: { appointmentId: appointment.id },
       select: {
+        icalUid: true,
+        webUrl: true,
         account: {
           select: {
             id: true,
@@ -160,7 +181,24 @@ export class AppointmentsService {
       accountLabel: account.user.id === userId ? account.accountLabel : null,
       lastSyncAt: account.lastSyncAt,
       owner: account.user,
+      ...origineOuvrable(lien, account.user.id === userId),
     };
+  }
+
+  /** De quoi ouvrir chaque rendez-vous importé de la liste dans son agenda d'origine. */
+  private async originesImportees(rows: AppointmentRow[], userId: string) {
+    const ids = rows.filter((r) => r.source === AppointmentSource.IMPORTED).map((r) => r.id);
+    if (ids.length === 0) return new Map<string, AppointmentOrigin>();
+    const liens = await this.prisma.externalEvent.findMany({
+      where: { appointmentId: { in: ids } },
+      select: { appointmentId: true, icalUid: true, webUrl: true, account: { select: { provider: true, userId: true } } },
+    });
+    return new Map(
+      liens.map((l) => [
+        l.appointmentId,
+        { provider: l.account.provider, ...origineOuvrable(l, l.account.userId === userId) },
+      ]),
+    );
   }
 
   /**
@@ -218,10 +256,11 @@ export class AppointmentsService {
 
     const visible = rows.filter((row) => this.isVisible(row, userId));
 
+    const origines = await this.originesImportees(visible, userId);
     const instances = visible.flatMap((row) =>
       row.rrule
         ? this.expand(row, household.timezone, from, to)
-        : [toInstance(row, row.startAt, row.endAt, false)],
+        : [toInstance(row, row.startAt, row.endAt, false, origines.get(row.id) ?? null)],
     );
 
     return instances.sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
@@ -451,6 +490,7 @@ function toInstance(
   startAt: Date,
   endAt: Date,
   isRecurring: boolean,
+  origin: AppointmentOrigin | null = null,
 ): AppointmentInstance {
   return {
     appointmentId: row.id,
@@ -468,5 +508,6 @@ function toInstance(
       lastName: a.user.lastName,
       response: a.response,
     })),
+    origin,
   };
 }

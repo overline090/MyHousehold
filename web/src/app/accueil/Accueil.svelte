@@ -413,6 +413,10 @@
           {retardEnClair(o.scheduledFor, donnees!.aujourdHui)}
         {:else if o.status === 'DONE' && o.completedAt}
           Fait à {heureEnClair(o.completedAt, fuseau)}
+        {:else if o.status === 'SKIPPED'}
+          Passée aujourd’hui
+        {:else if o.status === 'MISSED'}
+          {heure ? `Prévue à ${heure}` : 'Dans la journée'} · encore possible
         {:else if o.kind === 'ONE_OFF'}
           {heure ? `À finir avant ${heure}` : 'À finir aujourd’hui'}
         {:else}
@@ -464,13 +468,7 @@
     </div>
   {:else if id === 'mes-taches'}
     {@render rangees(donnees.mesTaches.map(deLOccurrence), ligneDuJour)}
-    {#if donnees.recurrentesMasquees}
-      <p class="muet masquees">
-        {donnees.recurrentesMasquees}
-        {donnees.recurrentesMasquees > 1 ? 'tâches récurrentes' : 'tâche récurrente'} aujourd’hui, masquées.
-        <button class="lien" onclick={() => aller('/taches')}>Voir dans Tâches ›</button>
-      </p>
-    {:else if contenu(id) === 0}<p class="muet">Rien pour vous aujourd’hui.</p>{/if}
+    {#if contenu(id) === 0}<p class="muet">Rien pour vous aujourd’hui.</p>{/if}
   {:else if id === 'en-cours'}
     {@render rangees(donnees.enCours.map((t) => ({ cle: t.id, group: t.group, longue: t })), ligneEnCours)}
     {#if contenu(id) === 0}<p class="muet">Aucune tâche longue en cours.</p>{/if}
@@ -549,8 +547,7 @@
     {/if}
   {/if}
   {#each disposition as tuile, i (tuile.id)}
-    <!-- La ligne « N tâches récurrentes masquées » garde Mes tâches visible. -->
-    {#if edition || contenu(tuile.id) > 0 || !donnees || (tuile.id === 'mes-taches' && donnees.recurrentesMasquees > 0)}
+    {#if edition || contenu(tuile.id) > 0 || !donnees}
       <section
         class="tuile"
         class:fixe={!!tuile.hauteur}
@@ -973,13 +970,6 @@
   .avancer.fait {
     background: transparent;
     color: var(--accent);
-  }
-
-  .masquees {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
   }
 
   .carte-tache {

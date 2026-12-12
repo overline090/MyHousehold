@@ -585,6 +585,12 @@ model ExternalEvent {
   externalUid       String
   appointmentId     String   @unique @db.Uuid
   etag              String?
+  /// UID iCalendar tel que le fournisseur le donne : de quoi retrouver
+  /// l'événement dans l'agenda du téléphone qui synchronise le même compte.
+  icalUid           String?
+  /// La page de l'événement chez le fournisseur (Google : htmlLink ;
+  /// CalDAV : propriété URL). Montrée au seul propriétaire du compte.
+  webUrl            String?
   /// Un événement non revu après une synchronisation *complète* est
   /// supprimé. Jamais après un delta : il n'en contient qu'une partie.
   lastSeenAt        DateTime @db.Timestamptz

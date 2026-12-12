@@ -181,3 +181,23 @@ function navigateurEnClair(): string {
             : '';
   return systeme ? `${nom} sur ${systeme}` : nom;
 }
+
+/**
+ * Une liste paginée en entier : on suit `nextCursor` jusqu'au bout. Une
+ * page pleine ne coupe plus la fin — les échéances du jour, rangées en
+ * dernier, disparaissaient d'un accueil chargé.
+ */
+export async function toutesLesPages<T>(chemin: string): Promise<{ data: T[] }> {
+  const data: T[] = [];
+  let curseur: string | null = null;
+  for (let tour = 0; tour < 50; tour++) {
+    const separateur = chemin.includes('?') ? '&' : '?';
+    const page: { data: T[]; nextCursor?: string | null } = await api(
+      curseur ? `${chemin}${separateur}cursor=${encodeURIComponent(curseur)}` : chemin,
+    );
+    data.push(...page.data);
+    curseur = page.nextCursor ?? null;
+    if (!curseur) break;
+  }
+  return { data };
+}

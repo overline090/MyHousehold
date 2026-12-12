@@ -10,6 +10,7 @@ import {
   type Recuperer,
   type Ressource,
 } from './fournisseur';
+import { lienWeb } from './ical';
 import type { Champs } from './rapprochement';
 
 /**
@@ -155,6 +156,7 @@ interface EvenementGoogle {
   recurrence?: string[];
   recurringEventId?: string;
   iCalUID?: string;
+  htmlLink?: string;
   attendees?: { self?: boolean; responseStatus?: string }[];
 }
 
@@ -294,6 +296,7 @@ export class ClientGoogle implements Fournisseur {
       libre: e.transparency === 'transparent' || decline,
       annule: false,
       repete: Boolean(e.recurrence?.length) || Boolean(e.recurringEventId),
+      lien: lienWeb(e.htmlLink),
     };
   }
 

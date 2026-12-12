@@ -383,6 +383,11 @@ affiche une liste sans résoudre les définitions, et reste lisible hors-ligne. 
 et `to` valent par défaut aujourd'hui et dans sept jours, **en heure locale du
 foyer**. `assigneeId=me` évite au client de connaître son propre identifiant.
 
+Les échéances viennent par pages de `limit` (100 par défaut, 500 au plus), triées
+par heure : tant que `nextCursor` n'est pas `null`, le client redemande avec
+`&cursor=<nextCursor>`. Sans cela, une période chargée perdrait ses derniers jours,
+dont celui d'aujourd'hui.
+
 `POST /occurrences/:id/complete` accepte `{ "completedAt": "...", "note": "..." }`.
 `completedAt` sert à déclarer une action faite plus tôt — dimanche soir pour samedi
 matin, ou une saisie hors-ligne qui remonte avec sa date réelle. Un instant dans le
@@ -494,9 +499,9 @@ mauvaise surprise.
 
 | Méthode | Route | Droit | Description |
 |---|---|---|---|
-| `GET` | `/appointments` | `VIEW` | `?from=&to=` (obligatoires, `YYYY-MM-DD`) |
+| `GET` | `/appointments` | `VIEW` | `?from=&to=` (obligatoires, `YYYY-MM-DD`). Un rendez-vous importé porte `origin` : `provider`, `eventUid` (UID iCalendar) et `eventUrl` (sa page chez le fournisseur, pour le seul propriétaire du compte) |
 | `POST` | `/appointments` | `MANAGE_APPOINTMENTS` | |
-| `GET` | `/appointments/:id` | `VIEW` | Un rendez-vous importé porte `calendar` : `provider`, `name`, `lastSyncAt`, `owner { id, firstName }`, et `accountLabel` pour son seul propriétaire |
+| `GET` | `/appointments/:id` | `VIEW` | Un rendez-vous importé porte `calendar` : `provider`, `name`, `lastSyncAt`, `owner { id, firstName }`, `eventUid`, et `accountLabel` et `eventUrl` pour son seul propriétaire |
 | `PATCH` | `/appointments/:id` | `MANAGE_APPOINTMENTS` | `409 APPOINTMENT_READ_ONLY` si importé |
 | `DELETE` | `/appointments/:id` | `MANAGE_APPOINTMENTS` | |
 | `POST` | `/appointments/:id/respond` | `VIEW` | `{ "response": "ACCEPTED" }`. `200` |

@@ -618,7 +618,7 @@ export class CalendarsService {
         if (change) await this.prisma.appointment.update({ where: { id: rv.id }, data: voulu });
         await this.prisma.externalEvent.update({
           where: { calendarAccountId_externalUid: { calendarAccountId: compte.id, externalUid: uid } },
-          data: { lastSeenAt: maintenant },
+          data: { lastSeenAt: maintenant, icalUid: fois.uid || null, webUrl: fois.lien },
         });
         continue;
       }
@@ -637,7 +637,14 @@ export class CalendarsService {
           select: { id: true },
         });
         await tx.externalEvent.create({
-          data: { calendarAccountId: compte.id, externalUid: uid, appointmentId: cree.id, lastSeenAt: maintenant },
+          data: {
+            calendarAccountId: compte.id,
+            externalUid: uid,
+            appointmentId: cree.id,
+            lastSeenAt: maintenant,
+            icalUid: fois.uid || null,
+            webUrl: fois.lien,
+          },
         });
       });
       nouveaux.set(agenda.name, (nouveaux.get(agenda.name) ?? 0) + 1);

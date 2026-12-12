@@ -30,6 +30,8 @@
       accountLabel: string | null;
       lastSyncAt: string | null;
       owner: { id: string; firstName: string };
+      /** La page de l'événement chez le fournisseur : seulement pour le propriétaire du compte. */
+      eventUrl?: string | null;
     } | null;
   }
 
@@ -199,6 +201,11 @@
   </div>
 
   <div class="pied-panneau">
+    {#if r?.calendar?.eventUrl}
+      <a class="bouton" href={r.calendar.eventUrl} target="_blank" rel="noopener noreferrer">
+        Ouvrir dans {FOURNISSEURS[r.calendar.provider]} ↗
+      </a>
+    {/if}
     <span class="espace"></span>
     <button onclick={onFermer}>Fermer</button>
   </div>
@@ -275,6 +282,20 @@
   }
 
   .ligne,
+  a.bouton {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 8px 16px;
+    border-radius: var(--rayon);
+    background: var(--accent);
+    color: var(--accent-encre);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  a.bouton:hover {
+    background: var(--accent-sombre);
+  }
   .origine {
     display: flex;
     gap: 12px;

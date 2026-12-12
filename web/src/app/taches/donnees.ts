@@ -1,4 +1,4 @@
-import { api } from '../../lib/session.svelte';
+import { api, toutesLesPages } from '../../lib/session.svelte';
 import type { Membre } from '../accueil/donnees';
 import type { Repetition } from './regles';
 
@@ -80,7 +80,7 @@ export async function chargerTaches(aujourdHui: string, decaler: (j: string, n: 
     api<Tache[]>('/tasks'),
     api<Groupe[]>('/task-groups'),
     api<Membre[]>('/members'),
-    api<{ data: Echeance[] }>(
+    toutesLesPages<Echeance>(
       `/occurrences?from=${decaler(aujourdHui, -30)}&to=${decaler(aujourdHui, 120)}&limit=500`,
     ),
   ]);

@@ -27,6 +27,8 @@ export interface EvenementIcs {
   annule: boolean;
   /** La ressource porte une répétition, ou une fois modifiée d'une série. */
   repete: boolean;
+  /** La page de l'événement chez le fournisseur, si elle est donnée (http ou https). */
+  lien: string | null;
 }
 
 /** Au-delà, une répétition n'est plus déroulée : un garde-fou, pas une limite d'usage. */
@@ -77,6 +79,17 @@ function texte(c: ICAL.Component, nom: string): string | null {
   return s === '' ? null : s;
 }
 
+/** Seul un lien http(s) s'ouvre : rien d'autre ne sort d'un agenda distant vers un clic. */
+export function lienWeb(v: string | null | undefined): string | null {
+  if (!v || v.length > 2000) return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 function lireEvenement(
   ve: ICAL.Component,
   debutT: ICAL.Time,
@@ -108,6 +121,7 @@ function lireEvenement(
     libre: (texte(ve, 'transp') ?? '').toUpperCase() === 'TRANSPARENT',
     annule: (texte(ve, 'status') ?? '').toUpperCase() === 'CANCELLED',
     repete,
+    lien: lienWeb(texte(ve, 'url')),
   };
 }
 

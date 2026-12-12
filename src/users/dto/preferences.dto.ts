@@ -79,7 +79,7 @@ export class PreferencesDto {
 
   @ApiPropertyOptional({
     description:
-      'Les tâches récurrentes sur l’accueil. Faux : elles restent dans Tâches et leurs rappels sonnent, l’accueil ne les montre plus.',
+      'Les tâches récurrentes des autres jours sur l’accueil. Celles du jour y sont toujours. Faux : celles des jours passés quittent « En retard » et restent dans Tâches.',
     default: true,
   })
   @IsOptional()

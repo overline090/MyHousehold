@@ -1,4 +1,4 @@
-import { api } from '../../lib/session.svelte';
+import { api, toutesLesPages } from '../../lib/session.svelte';
 
 /** Ce que l'accueil lit du serveur, et les règles qui le rangent en tuiles. */
 
@@ -69,8 +69,6 @@ export interface Accueil {
   aSurveiller: TacheDeFond[];
   /** Les tâches longues commencées et pas terminées, la plus pressée d'abord. */
   enCours: TacheLongue[];
-  /** Les tâches récurrentes du jour, quand l'accueil ne les montre pas. */
-  recurrentesMasquees: number;
   rendezVous: RendezVous[];
   membres: Map<string, Membre>;
 }
@@ -94,8 +92,8 @@ export async function chargerAccueil(fuseau: string, moi: string, avecRecurrente
   const dansUneSemaine = new Date(maintenant.getTime() + 7 * 86_400_000);
 
   const [occurrences, deFond, longues, rendezVous, membres] = await Promise.all([
-    api<{ data: Occurrence[] }>(
-      `/occurrences?from=${decaler(aujourdHui, -JOURS_DE_RETARD)}&to=${aujourdHui}&limit=200`,
+    toutesLesPages<Occurrence>(
+      `/occurrences?from=${decaler(aujourdHui, -JOURS_DE_RETARD)}&to=${aujourdHui}&limit=500`,
     ),
     api<TacheDeFond[]>('/tasks?kind=BACKGROUND'),
     api<TacheLongue[]>('/tasks?kind=LONG'),
@@ -107,10 +105,11 @@ export async function chargerAccueil(fuseau: string, moi: string, avecRecurrente
 
   const pourMoi = (o: Occurrence) => o.assignee === null || o.assignee.id === moi;
   const parPriorite = <T extends { priority: number }>(a: T, b: T) => b.priority - a.priority;
-  // Masquées, les récurrentes quittent l'accueil — en retard compris —
-  // mais pas Tâches, et leurs rappels sonnent toujours.
+  // Les récurrentes du jour sont toujours là, quoi qu'il arrive : à faire,
+  // faites, passées ou manquées. Le réglage ne leur ôte que « En retard ».
   const recurrente = (o: Occurrence) => o.kind === 'SCHEDULED';
   const liste = avecRecurrentes ? occurrences.data : occurrences.data.filter((o) => !recurrente(o));
+  const duJour = occurrences.data.filter((o) => o.scheduledFor === aujourdHui);
   const urgence = { OVERDUE: 0, DUE_SOON: 1, IN_PROGRESS: 2 } as Record<string, number>;
 
   return {
@@ -119,15 +118,12 @@ export async function chargerAccueil(fuseau: string, moi: string, avecRecurrente
       .filter((o) => (o.status === 'PENDING' || o.status === 'MISSED') && o.scheduledFor !== null && o.scheduledFor < aujourdHui && pourMoi(o))
       .sort(parPriorite),
     fondEnRetard: deFond.filter((t) => t.state === 'OVERDUE').sort(parPriorite),
-    mesTaches: liste.filter((o) => o.scheduledFor === aujourdHui && o.status !== 'SKIPPED' && pourMoi(o)).sort(parPriorite),
-    autres: liste.filter((o) => o.scheduledFor === aujourdHui && o.status === 'PENDING' && !pourMoi(o)),
+    mesTaches: duJour.filter((o) => (recurrente(o) || o.status !== 'SKIPPED') && pourMoi(o)).sort(parPriorite),
+    autres: duJour.filter((o) => (recurrente(o) || o.status === 'PENDING') && !pourMoi(o)),
     aSurveiller: deFond.filter((t) => t.state === 'DUE_SOON'),
     enCours: longues
       .filter((t) => t.state in urgence)
       .sort((a, b) => urgence[a.state] - urgence[b.state] || (a.daysLeft ?? 1e9) - (b.daysLeft ?? 1e9) || b.priority - a.priority),
-    recurrentesMasquees: avecRecurrentes
-      ? 0
-      : occurrences.data.filter((o) => recurrente(o) && o.scheduledFor === aujourdHui && o.status !== 'SKIPPED' && pourMoi(o)).length,
     rendezVous: rendezVous.sort((a, b) => a.startAt.localeCompare(b.startAt)),
     membres: new Map(membres.map((m) => [m.id, m])),
   };

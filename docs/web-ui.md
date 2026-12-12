@@ -71,8 +71,15 @@ journal, avec une note si l'on veut ; « Terminée » les range sous « Terminé
 fiche montre les jours travaillés, depuis quand, ce qui reste, les quatorze derniers
 jours et le journal. L'accueil les montre dans « En cours ».
 
-**Les tâches récurrentes sur l'accueil** se masquent dans Préférences : elles restent
-dans Tâches, leurs rappels sonnent toujours, et l'accueil dit combien il en cache.
+**Un rendez-vous importé** (Google, CalDAV) s'ouvre d'un clic dans son agenda
+d'origine, dans un nouvel onglet, quand le serveur en connaît la page : la liste le
+marque « importé ↗ ». Cette page n'est donnée qu'au propriétaire du compte ; pour
+les autres, et sans page, le clic ouvre la fiche en lecture seule, qui porte aussi
+« Ouvrir dans Google Agenda ↗ ».
+
+**Les tâches récurrentes du jour** sont toujours sur l'accueil, faites, passées ou
+encore à faire. Préférences peut masquer celles des jours passés : elles quittent
+« En retard » et restent dans Tâches.
 
 **Valider une tâche.** Ouvrir une tâche, depuis Tâches ou l'Accueil, montre d'abord
 où elle en est — à faire aujourd'hui et pour qui, en retard, faite (à quelle heure et

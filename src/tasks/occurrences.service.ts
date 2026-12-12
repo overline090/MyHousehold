@@ -74,6 +74,7 @@ export class OccurrencesService {
     }
 
     const assigneeId = query.assigneeId === 'me' ? userId : query.assigneeId;
+    const limit = query.limit ?? 100;
 
     const occurrences = await this.prisma.taskOccurrence.findMany({
       where: {
@@ -85,10 +86,18 @@ export class OccurrencesService {
       },
       select: occurrenceSelect,
       orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
-      take: query.limit ?? 100,
+      // Une de plus que demandé : s'il y en a une, la liste continue. Sans
+      // suite, une page pleine coupait les dernières — celles du jour,
+      // rangées en dernier — et un accueil chargé les perdait.
+      take: limit + 1,
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
     });
 
-    return { data: occurrences.map(shapeOccurrence), nextCursor: null };
+    const page = occurrences.slice(0, limit);
+    return {
+      data: page.map(shapeOccurrence),
+      nextCursor: occurrences.length > limit ? (page.at(-1)?.id ?? null) : null,
+    };
   }
 
   async complete(

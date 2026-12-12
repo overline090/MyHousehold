@@ -1,4 +1,4 @@
-import { ecrireRessource, lireRessource, occurrences } from './ical';
+import { ecrireRessource, lienWeb, lireRessource, occurrences } from './ical';
 
 const PARIS = 'Europe/Paris';
 
@@ -147,5 +147,31 @@ describe('écrire puis relire', () => {
       PARIS,
     );
     expect(e?.repete).toBe(true);
+  });
+});
+
+describe('le lien vers l’événement d’origine', () => {
+  it('lit la propriété URL d’un événement', () => {
+    const [e] = occurrences(
+      cal('BEGIN:VEVENT', 'UID:a', 'DTSTART:20261201T080000Z', 'DTEND:20261201T090000Z', 'SUMMARY:Dentiste',
+        'URL:https://agenda.exemple.fr/evenements/a', 'END:VEVENT'),
+      DE, A, PARIS,
+    );
+    expect(e.lien).toBe('https://agenda.exemple.fr/evenements/a');
+  });
+
+  it('n’en a pas sans URL', () => {
+    const [e] = occurrences(
+      cal('BEGIN:VEVENT', 'UID:a', 'DTSTART:20261201T080000Z', 'DTEND:20261201T090000Z', 'END:VEVENT'),
+      DE, A, PARIS,
+    );
+    expect(e.lien).toBeNull();
+  });
+
+  it('ne garde que http et https', () => {
+    expect(lienWeb('javascript:alert(1)')).toBeNull();
+    expect(lienWeb('file:///etc/passwd')).toBeNull();
+    expect(lienWeb('pas un lien')).toBeNull();
+    expect(lienWeb('https://calendar.google.com/calendar/event?eid=abc')).toBe('https://calendar.google.com/calendar/event?eid=abc');
   });
 });

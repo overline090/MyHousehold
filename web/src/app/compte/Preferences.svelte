@@ -50,11 +50,11 @@
         checked={preferences.valeurs.recurrentesAccueil ?? true}
         onchange={(e) => changer({ recurrentesAccueil: (e.currentTarget as HTMLInputElement).checked })}
       />
-      Tâches récurrentes sur l’accueil
+      Tâches récurrentes en retard sur l’accueil
     </label>
     <p class="muet">
-      Masquées, elles restent dans Tâches et leurs rappels sonnent toujours ; l’accueil dit seulement combien il y en a
-      aujourd’hui.
+      Celles du jour sont toujours affichées. Masquées, celles des jours passés quittent « En retard » et restent dans
+      Tâches.
     </p>
     <button class="gauche" onclick={() => changer({ accueil: null }, 'L’accueil est rétabli.')}>Rétablir l’accueil par défaut</button>
   </section>

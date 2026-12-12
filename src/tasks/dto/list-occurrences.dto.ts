@@ -6,6 +6,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   Min,
 } from 'class-validator';
@@ -35,6 +36,13 @@ export class ListOccurrencesDto {
   @IsOptional()
   @IsEnum(OccurrenceStatus)
   status?: OccurrenceStatus;
+
+  @ApiPropertyOptional({
+    description: 'Le `nextCursor` de la page précédente : la suite de la liste.',
+  })
+  @IsOptional()
+  @IsUUID()
+  cursor?: string;
 
   @ApiPropertyOptional({ default: 100, maximum: 500 })
   @IsOptional()
