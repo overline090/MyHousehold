@@ -43,15 +43,16 @@ jobs:
           cache-from: type=gha,scope=serveur-${{ matrix.arch }}
           cache-to: type=gha,scope=serveur-${{ matrix.arch }},mode=max
 
-      # Ce que la publication met dans l'archive de l'installation classique.
+      # Ce que la publication met dans l'archive de l'installation classique :
+      # le /app de l'image, recopié tel quel. L'export « local » de BuildKit
+      # restait parfois bloqué sur les machines arm64.
       - name: Contenu de l'archive
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: linux/${{ matrix.arch }}
-          target: app
-          outputs: type=local,dest=archive
-          cache-from: type=gha,scope=serveur-${{ matrix.arch }}
+        timeout-minutes: 10
+        run: |
+          c="$(docker create myhousehold:essai)"
+          mkdir -p archive
+          docker cp "$c:/app" archive/app
+          docker rm "$c" > /dev/null
 
       - name: Image de l'outil de mise à jour
         uses: docker/build-push-action@v6

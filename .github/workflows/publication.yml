@@ -110,15 +110,17 @@ jobs:
           cache-to: type=gha,scope=maj-${{ matrix.arch }},mode=max
 
       # L'installation classique reçoit exactement ce que contient l'image :
-      # modules natifs compris. Tout vient du cache de l'étape précédente.
+      # modules natifs compris. On recopie le /app de l'image publiée ;
+      # l'export « local » de BuildKit restait parfois bloqué sur arm64.
       - name: Contenu de l'archive
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: linux/${{ matrix.arch }}
-          target: app
-          outputs: type=local,dest=archive
-          cache-from: type=gha,scope=serveur-${{ matrix.arch }}
+        timeout-minutes: 10
+        run: |
+          image="${{ env.IMAGE }}@${{ steps.serveur.outputs.digest }}"
+          docker pull --platform linux/${{ matrix.arch }} "$image"
+          c="$(docker create --platform linux/${{ matrix.arch }} "$image")"
+          mkdir -p archive
+          docker cp "$c:/app" archive/app
+          docker rm "$c" > /dev/null
 
       - name: Archive et empreintes
         run: |
