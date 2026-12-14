@@ -1,29 +1,29 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>pc1-choix-pharmacie-sombre</title>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>pc1-choix-multiples-clair</title>
 <style>:root {
-  --fond: #121816;
-  --surface: #18211f;
-  --douce: #1d2725;
-  --encre: #e8efed;
-  --encre-douce: #c3d0cc;
-  --gris: #9bada8;
-  --trait: #2a3633;
-  --trait-net: #3a4744;
-  --accent: #2dd4bf;
-  --accent-doux: #16302c;
-  --accent-encre: #06201d;
-  --alerte: #f5a524;
-  --alerte-fond: #2e2210;
-  --alerte-encre: #f6c97a;
-  --rouge: #f87171;
-  --rouge-doux: #341818;
-  --rouge-trait: #5b2626;
-  --ligne-rouge: #2a1a1a;
-  --ligne-ambre: #2a2214;
-  --rail: #0a0e0d;
-  --rail-actif: #16302c;
-  --rail-encre: #8fb3ad;
-  --voile: rgba(0,0,0,.6);
-  --camera: #050707;
+  --fond: #ffffff;
+  --surface: #ffffff;
+  --douce: #f6faf9;
+  --encre: #0d1211;
+  --encre-douce: #33403c;
+  --gris: #6b7773;
+  --trait: #e3e7e6;
+  --trait-net: #d3d9d7;
+  --accent: #0f766e;
+  --accent-doux: #e3f3f0;
+  --accent-encre: #ffffff;
+  --alerte: #b45309;
+  --alerte-fond: #fdf0e1;
+  --alerte-encre: #6b3c09;
+  --rouge: #dc2626;
+  --rouge-doux: #fdecec;
+  --rouge-trait: #f5c2c2;
+  --ligne-rouge: #fdf1f1;
+  --ligne-ambre: #fdf6ea;
+  --rail: #0f3d39;
+  --rail-actif: #1f5d56;
+  --rail-encre: #9fc9c3;
+  --voile: rgba(13,18,17,.4);
+  --camera: #1b1f1e;
 }
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 * { box-sizing:border-box; }
@@ -86,13 +86,20 @@ body { width:390px; height:844px; display:flex; flex-direction:column; backgroun
 .puces { display:flex; flex-wrap:wrap; gap:8px; }
 .puce { height:38px; padding:0 14px; border-radius:19px; border:1px solid var(--trait-net); background:var(--surface); display:inline-flex; align-items:center; gap:6px; font-size:15px; }
 .puce.oui { background:var(--accent); border-color:var(--accent); color:var(--accent-encre); font-weight:600; }
-.puce.petite { height:28px; padding:0 10px; font-size:13px; border-radius:14px; }
-.prop { display:flex; gap:12px; padding:12px 10px; border-bottom:1px solid var(--trait); }
+.puce.petite { height:26px; padding:0 9px; font-size:13px; border-radius:13px; }
+.prop { display:flex; gap:12px; padding:10px; border-bottom:1px solid var(--trait); }
 .prop.rouge { background:var(--ligne-rouge); box-shadow:inset 3px 0 0 var(--rouge); }
 .prop.ambre { background:var(--ligne-ambre); box-shadow:inset 3px 0 0 var(--alerte); }
 .prop .txt { flex:1; min-width:0; }
-.prop .note { margin:6px 0 0; font-size:14px; color:var(--encre-douce); background:none; border:0; padding:0; }
-.pour { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
-.compte { font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--gris); margin:16px 0 4px; }
+.prop .note { margin:4px 0 0; font-size:14px; color:var(--encre-douce); background:none; border:0; padding:0; }
+.compte { font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--gris); margin:14px 0 4px; display:flex; align-items:center; gap:6px; }
 .libre { width:40px; height:40px; border-radius:8px; background:var(--accent-doux); color:var(--accent); display:flex; align-items:center; justify-content:center; flex:none; }
-</style></head><body><div class="nav-web"><span class="url"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>192.168.1.20:3443/f/k4…</span></div><div class="bandeau" style="background:#B91C1C;padding:12px 18px"><span class="retour"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Pharmacie</span></div><div class="page"><div style="font-size:22px;font-weight:700">Qu’est-ce qui ne va pas ?</div><div class="muet" style="margin:2px 0 12px;font-size:14px">Touchez un ou plusieurs choix.</div><div class="puces"><span class="puce oui"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>Fièvre</span><span class="puce oui"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>Mal de tête</span><span class="puce">Toux</span><span class="puce">Allergie</span><span class="puce">Brûlure</span><span class="puce">Coupure</span><span class="puce">Nausée</span></div><div class="attention" style="margin-top:14px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg><div><b>Fièvre</b> — avant 3 mois, ou au-delà de 3 jours : appeler le médecin.</div></div><div class="compte">Pour tous vos choix</div><div class="prop "><span class="vig" style="width:40px;height:40px;border-radius:8px;background:#B91C1C"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7z"/><path d="m8.5 8.5 7 7"/></svg></span><div class="txt"><div class="titre">Paracétamol 1 g</div><div class="sous">2 boîtes · jusqu’en mars 2027</div><div class="note">Adulte : 1 g toutes les 6 h, 4 g par jour au plus.</div></div></div><div class="prop ambre"><span class="vig" style="width:40px;height:40px;border-radius:8px;background:#DB2777"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7z"/><path d="m8.5 8.5 7 7"/></svg></span><div class="txt"><div class="titre">Ibuprofène 400</div><span class="etq ambre">Périme dans 12 jours</span><div class="note">Pas en cas de varicelle, ni pendant la grossesse.</div></div></div><div class="compte">Pour la fièvre seulement</div><div class="prop rouge"><span class="vig" style="width:40px;height:40px;border-radius:8px;background:#0369A1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v3M14 2v3M9 5h6v3l2 3v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9l2-3z"/></svg></span><div class="txt"><div class="titre">Doliprane sirop</div><span class="etq rouge">Plus en stock</span><div class="note">Selon le poids : la pipette est dans la boîte.</div></div></div></div></body></html>
+.vers { display:flex; align-items:center; gap:12px; border:1px solid var(--accent); border-radius:8px; padding:12px 14px; color:var(--accent); font-weight:600; font-size:16px; }
+.vers span.f { flex:1; }
+.radio { display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--trait); font-size:16px; }
+.radio .r { width:22px; height:22px; border-radius:50%; border:2px solid var(--trait-net); flex:none; }
+.radio.oui .r { border:7px solid var(--accent); }
+.radio.oui { font-weight:600; }
+.radio .q { color:var(--gris); font-size:13px; display:flex; align-items:center; gap:4px; }
+.sous-res { margin:0 0 4px 34px; }
+</style></head><body><div class="nav-web"><span class="url"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>192.168.1.20:3443/f/k4…</span></div><div class="bandeau" style="background:#B91C1C;padding:12px 18px"><span class="retour"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Pharmacie</span></div><div class="page"><div style="font-size:22px;font-weight:700">Qu’est-ce qui ne va pas ?</div><div class="muet" style="margin:2px 0 10px;font-size:14px">Touchez un ou plusieurs choix.</div><div class="puces"><span class="puce oui"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>Fièvre</span><span class="puce oui"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>Mal de tête</span><span class="puce">Toux</span><span class="puce oui"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>Allergie</span><span class="puce">Brûlure</span><span class="puce">Coupure</span><span class="puce">Nausée</span></div><div class="compte">Fièvre + Mal de tête</div><div class="prop "><span class="vig" style="width:40px;height:40px;border-radius:8px;background:#B91C1C"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7z"/><path d="m8.5 8.5 7 7"/></svg></span><div class="txt"><div class="titre">Paracétamol 1 g</div><div class="sous">2 boîtes · jusqu’en mars 2027</div><div class="note">Adulte : 1 g toutes les 6 h, 4 g par jour au plus.</div></div></div><div class="prop ambre"><span class="vig" style="width:40px;height:40px;border-radius:8px;background:#DB2777"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7z"/><path d="m8.5 8.5 7 7"/></svg></span><div class="txt"><div class="titre">Ibuprofène 400</div><span class="etq ambre">Périme dans 12 jours</span><div class="note">Pas en cas de varicelle.</div></div></div><div class="compte">Allergie</div><div class="vers"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg><span class="f">Allergies : que faire</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></div><div class="compte">Fièvre</div><div class="attention" style="margin-bottom:4px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg><div>Avant 3 mois, ou au-delà de 3 jours : appeler le médecin.</div></div><div class="prop rouge"><span class="vig" style="width:40px;height:40px;border-radius:8px;background:#0369A1"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v3M14 2v3M9 5h6v3l2 3v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9l2-3z"/></svg></span><div class="txt"><div class="titre">Doliprane sirop</div><span class="etq rouge">Plus en stock</span></div></div></div></body></html>
