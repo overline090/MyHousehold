@@ -146,20 +146,9 @@ export class FichesService {
     return f;
   }
 
-  async create(dto: { nom: string; icone?: string | null; couleur?: string | null; modele?: 'vide' | 'pharmacie' }) {
+  async create(dto: { nom: string; icone?: string | null; couleur?: string | null }) {
     const foyer = await this.foyer();
-    let tableau: string | null = null;
-    if (dto.modele === 'pharmacie' && (foyer.plugins as Record<string, boolean>)?.stock) {
-      // Le tableau de la pharmacie s'il y en a un, sinon le premier.
-      const tous = await this.prisma.stockBoard.findMany({
-        where: { householdId: foyer.id, deletedAt: null },
-        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-        select: { id: true, name: true, icon: true },
-      });
-      const pharmacie = tous.find((t) => /pharma|médic|medic|santé|sante/i.test(t.name) || ['medicament', 'pilule'].includes(t.icon ?? ''));
-      tableau = (pharmacie ?? tous[0])?.id ?? null;
-    }
-    const contenu = contenuDeDepart(dto.modele ?? 'vide', tableau);
+    const contenu = contenuDeDepart();
     const dernier = await this.prisma.fiche.aggregate({ where: { householdId: foyer.id, deletedAt: null }, _max: { position: true } });
     const f = await this.prisma.fiche.create({
       data: {

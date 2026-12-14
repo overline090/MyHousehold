@@ -183,37 +183,10 @@ export function texteWifi(reseau: string, motDePasse: string, securite: 'WPA' | 
     : `WIFI:T:${securite};S:${echapper(reseau)};P:${echapper(motDePasse)};;`;
 }
 
-/** Ce que contient une fiche neuve : une page d'accueil, et pour la pharmacie, de quoi démarrer. */
-export function contenuDeDepart(modele: 'vide' | 'pharmacie', tableau: string | null): Contenu {
-  if (modele === 'vide') {
-    return { pages: [{ id: 'accueil', titre: 'Accueil', blocs: [{ type: 'texte', id: 'b1', titre: '', texte: '' }] }] };
-  }
-  return {
-    pages: [
-      {
-        id: 'accueil',
-        titre: 'Accueil',
-        blocs: [
-          { type: 'texte', id: 'b1', titre: '', texte: 'Où est rangée la pharmacie, ce qu’il faut savoir.' },
-          { type: 'bouton', id: 'b2', texte: 'Scanner une boîte', sousTexte: 'Ce que c’est, pour quoi, les précautions', page: 'scanner' },
-          { type: 'bouton', id: 'b3', texte: 'J’ai un symptôme', sousTexte: 'Ce que la réserve propose', page: 'symptomes' },
-          {
-            type: 'numeros',
-            id: 'b4',
-            titre: 'Numéros utiles',
-            numeros: [
-              { nom: 'SAMU', numero: '15' },
-              { nom: 'Urgences', numero: '112' },
-            ],
-          },
-        ],
-      },
-      { id: 'scanner', titre: 'Scanner une boîte', blocs: [{ type: 'scanner', id: 'b5', tableau }] },
-      {
-        id: 'symptomes',
-        titre: 'J’ai un symptôme',
-        blocs: [{ type: 'symptomes', id: 'b6', tableau, symptomes: [] }],
-      },
-    ],
-  };
+/**
+ * Ce que contient une fiche neuve : une page d'accueil vide. Aucun modèle
+ * n'est proposé : chacun compose la sienne, bloc par bloc.
+ */
+export function contenuDeDepart(): Contenu {
+  return { pages: [{ id: 'accueil', titre: 'Accueil', blocs: [] }] };
 }

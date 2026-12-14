@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsHexColor, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Length, Max, Min, ValidateIf } from 'class-validator';
+import { IsHexColor, IsInt, IsObject, IsOptional, IsString, IsUUID, Length, Max, Min, ValidateIf } from 'class-validator';
 import { EstUneIcone } from '../../common/icones/icone';
 
 export class CreateFicheDto {
@@ -19,11 +19,6 @@ export class CreateFicheDto {
   @ValidateIf((_, v) => v !== null)
   @IsHexColor()
   couleur?: string | null;
-
-  @ApiPropertyOptional({ enum: ['vide', 'pharmacie'], description: 'De quoi démarrer : une page vide, ou la pharmacie (scanner et symptômes).' })
-  @IsOptional()
-  @IsIn(['vide', 'pharmacie'])
-  modele?: 'vide' | 'pharmacie';
 }
 
 export class UpdateFicheDto {

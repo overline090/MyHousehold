@@ -654,7 +654,7 @@ Wi-Fi des invités, les consignes de la baby-sitter. Elle se compose ici, côté
 | Méthode | Route | Droit | Description |
 |---|---|---|---|
 | `GET` | `/fiches` | `MANAGE_TASKS` | `{ id, nom, icone, couleur, publiee, modifiee, publieeLe, pages, blocs, scans, dernierScan }` |
-| `POST` | `/fiches` | `MANAGE_TASKS` | `{ nom, icone?, couleur?, modele?: 'vide' \| 'pharmacie' }` — la pharmacie part avec un scanner, des symptômes et les numéros d'urgence, sur le tableau du stock qui ressemble à une pharmacie |
+| `POST` | `/fiches` | `MANAGE_TASKS` | `{ nom, icone?, couleur? }` — une fiche neuve part d'une page d'accueil vide : aucun modèle, chacun la compose bloc par bloc |
 | `GET`/`PATCH`/`DELETE` | `/fiches/:id` | `MANAGE_TASKS` | La fiche avec `brouillon` et `publie` ; `PATCH { nom?, icone?, couleur?, brouillon?, position? }` |
 | `POST` | `/fiches/:id/publier` | `MANAGE_TASKS` | Le brouillon devient ce que voient les visiteurs |
 | `GET` | `/fiches/:id/qr` | `MANAGE_TASKS` | `{ lien, svg, local, base }` : le lien du QR code, et s'il ne marche que sur le réseau de la maison |

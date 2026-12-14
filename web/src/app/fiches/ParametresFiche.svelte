@@ -5,7 +5,6 @@
   import Icone from '../../lib/Icone.svelte';
   import { ecrireIcone, lireIcone, texteValide, type SorteDIcone } from '../../lib/icones';
   import { api } from '../../lib/session.svelte';
-  import { pluginActif } from '../../lib/plugins.svelte';
   import Vignette from '../stock/Vignette.svelte';
   import { COULEURS_FICHES, type Fiche } from './donnees';
 
@@ -19,13 +18,12 @@
 
   /* svelte-ignore state_referenced_locally */
   const depart = fiche;
-  const lue = lireIcone(depart?.icone, 'medicament');
+  const lue = lireIcone(depart?.icone, 'maison');
   let sorte = $state<SorteDIcone>(depart ? lue.sorte : 'icone');
   let icone = $state(lue.icone);
   let texte = $state(lue.texte);
   let couleur = $state(depart?.couleur ?? COULEURS_FICHES[0]);
   let nom = $state(depart?.nom ?? '');
-  let modele = $state<'vide' | 'pharmacie'>('vide');
   let erreur = $state<string | null>(null);
   let envoi = $state(false);
   let confirmer = $state(false);
@@ -35,7 +33,7 @@
     envoi = true;
     erreur = null;
     try {
-      const corps = { nom: nom.trim(), icone: ecrireIcone(sorte, icone, texte), couleur, ...(depart ? {} : { modele }) };
+      const corps = { nom: nom.trim(), icone: ecrireIcone(sorte, icone, texte), couleur };
       const f = await api<Fiche>(depart ? `/fiches/${depart.id}` : '/fiches', { method: depart ? 'PATCH' : 'POST', body: JSON.stringify(corps) });
       onEnregistre(f);
     } catch (err) {
@@ -69,7 +67,7 @@
   </div>
 
   <div class="corps-panneau">
-    <label>Nom<input bind:value={nom} required maxlength="60" placeholder="Pharmacie" /></label>
+    <label>Nom<input bind:value={nom} required maxlength="60" placeholder="Infos pour les invités" /></label>
 
     <div class="champ">
       <span>Image</span>
@@ -77,13 +75,6 @@
       <ChoixCouleur bind:valeur={couleur} couleurs={COULEURS_FICHES} />
     </div>
 
-    {#if !depart}
-      <fieldset>
-        <legend>Pour commencer</legend>
-        <label class="choix"><input type="radio" bind:group={modele} value="vide" /><span><b>Une page vide</b><span class="muet">Du texte, des numéros, une photo, le Wi-Fi…</span></span></label>
-        <label class="choix"><input type="radio" bind:group={modele} value="pharmacie" /><span><b>La pharmacie</b><span class="muet">Scanner une boîte, chercher par symptôme, les numéros d’urgence.{pluginActif('stock') ? '' : ' Demande le plugin Gestion de stock.'}</span></span></label>
-      </fieldset>
-    {/if}
 
     {#if erreur}<div class="encadre alerte">{erreur}</div>{/if}
   </div>
@@ -181,21 +172,5 @@
     font-size: 13px;
     font-weight: 600;
     color: var(--encre-douce);
-  }
-
-  .choix {
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 10px;
-    font-weight: 400;
-    padding: 8px 0;
-  }
-
-  .choix > span {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    color: var(--encre);
-    font-size: 14px;
   }
 </style>

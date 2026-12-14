@@ -58,11 +58,15 @@ describe('Le port des fiches', () => {
 });
 
 describe('Le contenu d’une fiche', () => {
-  it('accepte la pharmacie de départ, qui parle de médicaments', () => {
-    const contenu = contenuSchema.parse(contenuDeDepart('pharmacie', ID));
-    expect(contenu.pages.map((p) => p.id)).toEqual(['accueil', 'scanner', 'symptomes']);
+  it('part d’une page d’accueil vide, sans modèle', () => {
+    const contenu = contenuSchema.parse(contenuDeDepart());
+    expect(contenu).toEqual({ pages: [{ id: 'accueil', titre: 'Accueil', blocs: [] }] });
+    expect(estMedicale(contenu)).toBe(false);
+  });
+
+  it('parle de médicaments dès qu’un bloc scanner y est ajouté', () => {
+    const contenu = contenuSchema.parse({ pages: [{ id: 'accueil', titre: 'Accueil', blocs: [{ type: 'scanner', id: 'b1', tableau: ID }] }] });
     expect(estMedicale(contenu)).toBe(true);
-    expect(estMedicale(contenuSchema.parse(contenuDeDepart('vide', null)))).toBe(false);
   });
 
   it('refuse un lien qui n’est pas http ou https', () => {

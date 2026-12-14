@@ -209,6 +209,10 @@ Un détail de routage mérite d'être connu : `/setup` est la **page**, `/setup/
 sont les **routes de l'API**. Le routeur répondrait 404 sur la page sans un point
 d'entrée explicite, puisque le préfixe lui appartient déjà.
 
+**Créer une fiche** ne demande qu'un nom, une image et une couleur : aucun modèle
+n'est proposé. Elle part d'une page d'accueil vide, qu'on compose bloc par bloc
+(texte, numéros, photo, Wi-Fi, boutons vers d'autres pages…).
+
 ### La page d'une fiche
 
 `/f/<slug>` est une seconde entrée (`web/fiche.html`, `src/fiche/`), à part de
