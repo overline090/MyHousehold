@@ -220,7 +220,7 @@ def ajouter_bloc_choix():
         ('wifi', 'Wi-Fi', 'Le nom du réseau, le mot de passe, et son QR code.', False),
     ]:
         c += f'<div class="type{" inter" if inter else ""}"><span class="t">{ic(ico, 19)}</span><div><div class="titre">{nom}</div><div class="sous">{desc}</div></div></div>'
-    c += ('</div><div class="muet" style="margin-top:12px">En vert plein : le bloc qui lit le stock. Les blocs Choix proposent des articles du stock '
+    c += ('</div><div class="muet" style="margin-top:12px">En vert plein : le bloc qui lit le stock. Le bloc Choix multiples propose des articles du stock '
           's’il est activé, ou des propositions libres.</div></div>')
     ecrire('c2-ajouter-un-bloc', 'clair', c, EDIT_CSS + DIALOGUE_CSS)
 
