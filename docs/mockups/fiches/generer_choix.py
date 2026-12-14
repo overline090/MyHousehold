@@ -10,6 +10,9 @@ fiche ou un lien. Un résultat peut aussi porter une note « à savoir ».
 
 Choix multiples : un résultat s'affiche quand tous ses choix sont touchés ;
 les combinaisons les plus précises d'abord.
+Chaque choix (des deux blocs) peut avoir une image, un titre et une
+description, chacun facultatif (au moins une image ou un titre).
+
 Choix unique : pas de liste à part ; chaque choix mène directement à une
 page de la fiche (ou à un lien) : choix → page.
 """
@@ -37,6 +40,21 @@ CHOIX_CSS = """
 .radio.oui { font-weight:600; }
 .radio .q { color:var(--gris); font-size:13px; display:flex; align-items:center; gap:4px; }
 .sous-res { margin:0 0 4px 34px; }
+.photo { flex:none; border-radius:8px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,.85); }
+.carte { display:flex; align-items:center; gap:12px; border:1px solid var(--trait-net); border-radius:10px; padding:10px; margin-bottom:10px; background:var(--surface); }
+.carte .txt { flex:1; min-width:0; }
+.carte .t { font-weight:600; font-size:16px; }
+.carte .d { font-size:14px; color:var(--encre-douce); margin-top:2px; }
+.carte .fin { color:var(--accent); display:flex; gap:6px; align-items:center; flex:none; }
+.carte.seule { padding:0; overflow:hidden; display:block; position:relative; }
+.carte.seule .fin { position:absolute; right:10px; bottom:10px; background:rgba(0,0,0,.45); color:#fff; border-radius:14px; padding:4px 8px; }
+.tuiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.tuile { border:1px solid var(--trait-net); border-radius:10px; overflow:hidden; background:var(--surface); position:relative; }
+.tuile.oui { border:2px solid var(--accent); }
+.tuile .c { padding:7px 10px 9px; }
+.tuile .t { font-weight:600; font-size:15px; }
+.tuile .d { font-size:12px; color:var(--gris); }
+.tuile .ok { position:absolute; top:6px; right:6px; width:24px; height:24px; border-radius:50%; background:var(--accent); color:var(--accent-encre); display:flex; align-items:center; justify-content:center; }
 """
 
 EDIT_CHOIX_CSS = EDIT_CSS + CHOIX_CSS + """
@@ -56,12 +74,30 @@ EDIT_CHOIX_CSS = EDIT_CSS + CHOIX_CSS + """
 .ligne-r { display:flex; align-items:center; gap:10px; font-size:14px; margin-top:8px; }
 .choix-l { display:flex; align-items:center; gap:8px; height:32px; border-bottom:1px solid var(--trait); font-size:14px; }
 .choix-l .p { color:var(--gris); }
+.ce { border:1px solid var(--trait); border-radius:6px; padding:8px; margin-bottom:7px; display:flex; gap:8px; align-items:flex-start; font-size:13px; }
+.ce .p, .ce .x { color:var(--gris); flex:none; margin-top:6px; }
+.ce .champs { flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; }
+.ce .champ { min-height:28px; padding:3px 8px; font-size:13px; }
+.ce .vide { color:var(--gris); font-style:italic; }
+.ce .va { display:flex; align-items:center; gap:6px; }
+.ce .va .cible { flex:1; gap:6px; color:var(--accent); }
+.ce .va .cible .f { flex:1; color:var(--encre); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ajout-img { width:52px; height:52px; border:1px dashed var(--trait-net); border-radius:6px; color:var(--gris); display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:10px; flex:none; }
 .cp { display:flex; align-items:center; gap:6px; margin-bottom:7px; font-size:13px; }
 .cp .p, .cp .x, .cp .fl { color:var(--gris); flex:none; }
 .cp .champ { min-height:32px; padding:4px 8px; font-size:13px; flex:1; min-width:0; }
 .cp .cible { flex:1.3; gap:6px; color:var(--accent); }
 .cp .cible .f { flex:1; color:var(--encre); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 """
+
+
+def photo(teintes, l, h, ico='image', r=8):
+    return (f'<span class="photo" style="width:{l};height:{h}px;border-radius:{r}px;'
+            f'background:linear-gradient(135deg,{teintes[0]},{teintes[1]})">{ic(ico, 22)}</span>')
+
+
+ORANGE, GRIS_B, BRUN, VERT_P, JAUNE, ROSE = (('#f59e0b', '#b45309'), ('#94a3b8', '#475569'), ('#d6a77a', '#8b5a2b'),
+                                             ('#86efac', '#15803d'), ('#fde68a', '#ca8a04'), ('#fca5a5', '#dc2626'))
 
 
 def tel(nom, theme, corps):
@@ -112,13 +148,43 @@ def p_multiples(theme):
 def p_unique(theme):
     c = retour('La maison', BLEU_FICHE) + '<div class="page">'
     c += '<div style="font-size:22px;font-weight:700;margin-bottom:12px">Un souci ?</div>'
-    for nom, sorte in [('Plus de courant', 'page'), ('Fuite d’eau', 'page'), ('Pas de chauffage', 'lien'),
-                       ('Pas d’internet', 'page'), ('Les poubelles', 'page')]:
-        fin_ligne = ic('chevron', 18) if sorte == 'page' else f'<span class="muet">notice</span>{ic("lien", 16)}'
-        c += (f'<div class="vers" style="margin-bottom:10px;color:var(--encre)"><span class="f">{nom}</span>'
-              f'<span style="color:var(--accent);display:flex;gap:6px;align-items:center">{fin_ligne}</span></div>')
+    chev = ic('chevron', 18)
+    lien = f'<span class="muet">notice</span>{ic("lien", 16)}'
+    # Image + titre + description.
+    c += (f'<div class="carte">{photo(GRIS_B, "64px", 64, "attention")}<div class="txt"><div class="t">Plus de courant</div>'
+          f'<div class="d">Le tableau est dans l’entrée, derrière la porte.</div></div><span class="fin">{chev}</span></div>')
+    # Titre seul.
+    c += f'<div class="carte"><div class="txt"><div class="t">Fuite d’eau</div></div><span class="fin">{chev}</span></div>'
+    # Image + titre, vers un lien.
+    c += (f'<div class="carte">{photo(ORANGE, "64px", 64)}<div class="txt"><div class="t">Pas de chauffage</div></div>'
+          f'<span class="fin">{lien}</span></div>')
+    # Titre + description.
+    c += (f'<div class="carte"><div class="txt"><div class="t">Pas d’internet</div>'
+          f'<div class="d">Redémarrer la box avant tout.</div></div><span class="fin">{chev}</span></div>')
+    # Image seule.
+    c += f'<div class="carte seule">{photo(VERT_P, "100%", 110, "image", 0)}<span class="fin">{chev}</span></div>'
     c += '</div>'
     tel('pc2-choix-unique', theme, c)
+
+
+# ── Choix multiples avec images : des tuiles à cocher ─────────────────
+def p_multiples_images(theme):
+    c = retour('La cuisine', '#C2410C') + '<div class="page">'
+    c += '<div style="font-size:22px;font-weight:700">Il reste quoi au frigo ?</div>'
+    c += '<div class="muet" style="margin:2px 0 10px;font-size:14px">Touchez un ou plusieurs choix.</div>'
+    c += '<div class="tuiles">'
+    for teintes, titre, desc, oui in [(JAUNE, 'Œufs', 'Au moins 3', True), (ORANGE, 'Fromage', 'Râpé ou en bloc', True),
+                                      (BRUN, 'Pâtes', '', False), (ROSE, 'Tomates', 'Fraîches ou en boîte', False)]:
+        ok = f'<span class="ok">{ic("coche", 14, 3)}</span>' if oui else ''
+        d = f'<div class="d">{desc}</div>' if desc else ''
+        c += f'<div class="tuile{" oui" if oui else ""}">{photo(teintes, "100%", 78, "image", 0)}{ok}<div class="c"><div class="t">{titre}</div>{d}</div></div>'
+    c += '</div>'
+    c += '<div class="compte">Œufs + Fromage</div>'
+    c += f'<div class="vers">{ic("page", 20)}<span class="f">Omelette au fromage</span>{ic("chevron", 18)}</div>'
+    c += '<div class="compte">Œufs</div>'
+    c += f'<div class="vers">{ic("page", 20)}<span class="f">Œufs à la coque</span>{ic("chevron", 18)}</div>'
+    c += '</div>'
+    tel('pc3-choix-multiples-images', theme, c)
 
 
 # ── L'éditeur ─────────────────────────────────────────────────────────
@@ -184,22 +250,30 @@ def editeur_multiples():
     ecrire('c1-editeur-choix-multiples', 'clair', c, EDIT_CHOIX_CSS)
 
 
+def choix_editeur(image, titre, desc, sorte, cible):
+    img = photo(image, '52px', 52, 'image', 6) if image else f'<span class="ajout-img">{ic("plus", 14)}Image</span>'
+    t = f'<span class="champ">{titre}</span>' if titre else '<span class="champ vide">Titre (facultatif)</span>'
+    d = f'<span class="champ">{desc}</span>' if desc else '<span class="champ vide">Description (facultatif)</span>'
+    return (f'<div class="ce"><span class="p">{ic("poignee", 15)}</span>{img}<div class="champs">{t}{d}'
+            f'<div class="va"><span class="muet">Ouvre</span><span class="champ cible">{ic(sorte, 14)}<span class="f">{cible}</span>{ic("bas", 13)}</span></div></div>'
+            f'<span class="x">{ic("fermer", 14)}</span></div>')
+
+
 def editeur_unique():
     c = rail() + '<main>' + entete('La maison', 'maison', BLEU_FICHE) + '<div class="cols">'
-    c += gauche([('Accueil', 0), ('Le tableau électrique', 1), ('Couper l’eau', 1), ('Wi-Fi', 1), ('Les poubelles', 1)], 'Accueil',
+    c += gauche([('Accueil', 0), ('Le tableau électrique', 1), ('Couper l’eau', 1), ('Wi-Fi', 1), ('Le jardin', 1)], 'Accueil',
                 [('texte', 'Texte', 'Bienvenue', False), ('coche', 'Choix unique', '5 choix', True), ('tel', 'Numéros utiles', '3 numéros', False)])
     c += '<div class="col-m">'
     c += '<div style="display:flex;align-items:center;gap:8px"><b style="font-size:16px;flex:1">Choix unique</b><span class="muet">Question</span></div>'
     c += '<div class="champ" style="margin-top:6px">Un souci ?</div>'
-    c += '<div class="section" style="margin-top:14px">Les choix <span class="muet" style="text-transform:none;letter-spacing:0;font-weight:400">chacun ouvre une page ou un lien</span></div>'
-    for nom, sorte, cible in [('Plus de courant', 'page', 'Le tableau électrique'), ('Fuite d’eau', 'page', 'Couper l’eau'),
-                              ('Pas de chauffage', 'lien', 'Notice de la chaudière · pdf'), ('Pas d’internet', 'page', 'Wi-Fi'),
-                              ('Les poubelles', 'page', 'Les poubelles')]:
-        c += (f'<div class="cp"><span class="p">{ic("poignee", 15)}</span><span class="champ">{nom}</span><span class="fl">→</span>'
-              f'<span class="champ cible">{ic(sorte, 14)}<span class="f">{cible}</span>{ic("bas", 13)}</span><span class="x">{ic("fermer", 14)}</span></div>')
+    c += ('<div class="section" style="margin-top:12px">Les choix <span class="muet" style="text-transform:none;letter-spacing:0;font-weight:400">'
+          'image, titre, description : chacun facultatif</span></div>')
+    c += choix_editeur(GRIS_B, 'Plus de courant', 'Le tableau est dans l’entrée, derrière la porte.', 'page', 'Le tableau électrique')
+    c += choix_editeur(None, 'Fuite d’eau', None, 'page', 'Couper l’eau')
+    c += choix_editeur(ORANGE, 'Pas de chauffage', None, 'lien', 'Notice de la chaudière · pdf')
+    c += choix_editeur(VERT_P, None, None, 'page', 'Le jardin')
     c += f'<div class="ajout" style="padding-left:0">{ic("plus", 16)}Choix</div>'
-    c += ('<div class="muet" style="margin-top:6px">La cible est une page de la fiche ou un lien vers un site. '
-          'Une page manquante se crée depuis la liste : « Nouvelle page… ».</div>')
+    c += '<div class="muet">Un choix doit avoir au moins une image ou un titre. Une image seule demande un texte pour les lecteurs d’écran.</div>'
     c += '</div>' + apercu('pc2-choix-unique-clair.html') + '</div></main>'
     ecrire('c3-editeur-choix-unique', 'clair', c, EDIT_CHOIX_CSS)
 
@@ -229,6 +303,7 @@ if __name__ == '__main__':
     p_multiples('clair')
     p_multiples('sombre')
     p_unique('clair')
+    p_multiples_images('clair')
     editeur_multiples()
     editeur_unique()
     ajouter_bloc_choix()

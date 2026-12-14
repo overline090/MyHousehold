@@ -107,6 +107,21 @@ main { padding:18px 24px 0; }
 .radio.oui { font-weight:600; }
 .radio .q { color:var(--gris); font-size:13px; display:flex; align-items:center; gap:4px; }
 .sous-res { margin:0 0 4px 34px; }
+.photo { flex:none; border-radius:8px; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,.85); }
+.carte { display:flex; align-items:center; gap:12px; border:1px solid var(--trait-net); border-radius:10px; padding:10px; margin-bottom:10px; background:var(--surface); }
+.carte .txt { flex:1; min-width:0; }
+.carte .t { font-weight:600; font-size:16px; }
+.carte .d { font-size:14px; color:var(--encre-douce); margin-top:2px; }
+.carte .fin { color:var(--accent); display:flex; gap:6px; align-items:center; flex:none; }
+.carte.seule { padding:0; overflow:hidden; display:block; position:relative; }
+.carte.seule .fin { position:absolute; right:10px; bottom:10px; background:rgba(0,0,0,.45); color:#fff; border-radius:14px; padding:4px 8px; }
+.tuiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.tuile { border:1px solid var(--trait-net); border-radius:10px; overflow:hidden; background:var(--surface); position:relative; }
+.tuile.oui { border:2px solid var(--accent); }
+.tuile .c { padding:7px 10px 9px; }
+.tuile .t { font-weight:600; font-size:15px; }
+.tuile .d { font-size:12px; color:var(--gris); }
+.tuile .ok { position:absolute; top:6px; right:6px; width:24px; height:24px; border-radius:50%; background:var(--accent); color:var(--accent-encre); display:flex; align-items:center; justify-content:center; }
 
 .col-m { padding:14px 16px; }
 .bascule { width:36px; height:20px; border-radius:10px; background:var(--accent); position:relative; flex:none; }
@@ -124,6 +139,15 @@ main { padding:18px 24px 0; }
 .ligne-r { display:flex; align-items:center; gap:10px; font-size:14px; margin-top:8px; }
 .choix-l { display:flex; align-items:center; gap:8px; height:32px; border-bottom:1px solid var(--trait); font-size:14px; }
 .choix-l .p { color:var(--gris); }
+.ce { border:1px solid var(--trait); border-radius:6px; padding:8px; margin-bottom:7px; display:flex; gap:8px; align-items:flex-start; font-size:13px; }
+.ce .p, .ce .x { color:var(--gris); flex:none; margin-top:6px; }
+.ce .champs { flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; }
+.ce .champ { min-height:28px; padding:3px 8px; font-size:13px; }
+.ce .vide { color:var(--gris); font-style:italic; }
+.ce .va { display:flex; align-items:center; gap:6px; }
+.ce .va .cible { flex:1; gap:6px; color:var(--accent); }
+.ce .va .cible .f { flex:1; color:var(--encre); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ajout-img { width:52px; height:52px; border:1px dashed var(--trait-net); border-radius:6px; color:var(--gris); display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:10px; flex:none; }
 .cp { display:flex; align-items:center; gap:6px; margin-bottom:7px; font-size:13px; }
 .cp .p, .cp .x, .cp .fl { color:var(--gris); flex:none; }
 .cp .champ { min-height:32px; padding:4px 8px; font-size:13px; flex:1; min-width:0; }
