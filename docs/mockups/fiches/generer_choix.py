@@ -10,8 +10,8 @@ fiche ou un lien. Un résultat peut aussi porter une note « à savoir ».
 
 Choix multiples : un résultat s'affiche quand tous ses choix sont touchés ;
 les combinaisons les plus précises d'abord.
-Choix unique : un résultat par choix ; une page ou un lien s'ouvre d'un
-toucher, des propositions s'affichent sous la liste.
+Choix unique : pas de liste à part ; chaque choix mène directement à une
+page de la fiche (ou à un lien) : choix → page.
 """
 from generer import (DIALOGUE_CSS, EDIT_CSS, ROUGE_FICHE, TEL_CSS, ecrire, ic, rail, vig)
 
@@ -56,6 +56,11 @@ EDIT_CHOIX_CSS = EDIT_CSS + CHOIX_CSS + """
 .ligne-r { display:flex; align-items:center; gap:10px; font-size:14px; margin-top:8px; }
 .choix-l { display:flex; align-items:center; gap:8px; height:32px; border-bottom:1px solid var(--trait); font-size:14px; }
 .choix-l .p { color:var(--gris); }
+.cp { display:flex; align-items:center; gap:6px; margin-bottom:7px; font-size:13px; }
+.cp .p, .cp .x, .cp .fl { color:var(--gris); flex:none; }
+.cp .champ { min-height:32px; padding:4px 8px; font-size:13px; flex:1; min-width:0; }
+.cp .cible { flex:1.3; gap:6px; color:var(--accent); }
+.cp .cible .f { flex:1; color:var(--encre); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 """
 
 
@@ -106,20 +111,12 @@ def p_multiples(theme):
 # ── Le visiteur : choix unique (la maison, pour qui la garde) ──────────
 def p_unique(theme):
     c = retour('La maison', BLEU_FICHE) + '<div class="page">'
-    c += '<div style="font-size:22px;font-weight:700;margin-bottom:4px">Un souci ?</div>'
-    for nom, oui, sorte in [('Plus de courant', False, 'page'), ('Fuite d’eau', False, 'page'), ('Pas de chauffage', False, 'lien'),
-                            ('Pas d’internet', False, 'page'), ('Les poubelles', True, '')]:
-        q = {'page': ic('chevron', 18), 'lien': f'notice {ic("lien", 15)}', '': ''}[sorte]
-        c += f'<div class="radio{" oui" if oui else ""}"><span class="r"></span><span style="flex:1">{nom}</span><span class="q">{q}</span></div>'
-        if oui:
-            c += '<div class="sous-res">'
-            for ico, titre, note in [('agenda', 'Bac jaune : mardi soir', 'Sortir après 19 h, rentrer le mercredi.'),
-                                     ('agenda', 'Bac vert : vendredi soir', 'Le bac est derrière le portillon.'),
-                                     ('plante', 'Compost', 'Le seau sous l’évier, à vider au fond du jardin.')]:
-                c += f'<div class="prop"><span class="libre">{ic(ico, 20)}</span><div class="txt"><div class="titre">{titre}</div><div class="note">{note}</div></div></div>'
-            c += '</div>'
-    c += ('<div class="muet" style="margin-top:12px">Un choix qui mène à une page ou à un lien l’ouvre directement ; '
-          'les autres affichent leur résultat sous la liste.</div>')
+    c += '<div style="font-size:22px;font-weight:700;margin-bottom:12px">Un souci ?</div>'
+    for nom, sorte in [('Plus de courant', 'page'), ('Fuite d’eau', 'page'), ('Pas de chauffage', 'lien'),
+                       ('Pas d’internet', 'page'), ('Les poubelles', 'page')]:
+        fin_ligne = ic('chevron', 18) if sorte == 'page' else f'<span class="muet">notice</span>{ic("lien", 16)}'
+        c += (f'<div class="vers" style="margin-bottom:10px;color:var(--encre)"><span class="f">{nom}</span>'
+              f'<span style="color:var(--accent);display:flex;gap:6px;align-items:center">{fin_ligne}</span></div>')
     c += '</div>'
     tel('pc2-choix-unique', theme, c)
 
@@ -189,21 +186,20 @@ def editeur_multiples():
 
 def editeur_unique():
     c = rail() + '<main>' + entete('La maison', 'maison', BLEU_FICHE) + '<div class="cols">'
-    c += gauche([('Accueil', 0), ('Le tableau électrique', 1), ('Couper l’eau', 1), ('Wi-Fi', 1)], 'Accueil',
-                [('texte', 'Texte', 'Bienvenue', False), ('coche', 'Choix unique', '5 choix · 4 résultats', True), ('tel', 'Numéros utiles', '3 numéros', False)])
+    c += gauche([('Accueil', 0), ('Le tableau électrique', 1), ('Couper l’eau', 1), ('Wi-Fi', 1), ('Les poubelles', 1)], 'Accueil',
+                [('texte', 'Texte', 'Bienvenue', False), ('coche', 'Choix unique', '5 choix', True), ('tel', 'Numéros utiles', '3 numéros', False)])
     c += '<div class="col-m">'
     c += '<div style="display:flex;align-items:center;gap:8px"><b style="font-size:16px;flex:1">Choix unique</b><span class="muet">Question</span></div>'
     c += '<div class="champ" style="margin-top:6px">Un souci ?</div>'
-    c += '<div class="ligne-r"><span class="muet" style="flex:1">Présentation</span><span class="seg" style="margin:0"><span class="actif">Liste</span><span>Puces</span></span></div>'
-    c += '<div class="section" style="margin-top:12px">Tous les choix <span class="ajout" style="padding:0">' + ic('plus', 14) + 'Choix</span></div>'
-    c += puces(['Plus de courant', 'Fuite d’eau', 'Pas de chauffage', 'Pas d’internet', 'Les poubelles'], petite=True)
-    c += '<div class="section" style="margin-top:14px">Ce que donne chaque choix</div>'
-    champ = '<span class="champ" style="min-height:28px;padding:3px 8px;flex:1">{}</span>'
-    c += resultat(['Plus de courant'], 'page', champ.format(ic('page', 14) + '&nbsp;Le tableau électrique'))
-    c += resultat(['Fuite d’eau'], 'page', champ.format(ic('page', 14) + '&nbsp;Couper l’eau'), 'la vanne est sous l’évier.')
-    c += resultat(['Pas de chauffage'], 'lien', champ.format('Notice de la chaudière · pdf'))
-    c += resultat(['Les poubelles'], 'prop', mini('agenda', None, 'Bac jaune : mardi') + mini('agenda', None, 'Bac vert : vendredi')
-                  + mini('plante', None, 'Compost') + f'<span class="ajt">{ic("plus", 13)}</span>')
+    c += '<div class="section" style="margin-top:14px">Les choix <span class="muet" style="text-transform:none;letter-spacing:0;font-weight:400">chacun ouvre une page ou un lien</span></div>'
+    for nom, sorte, cible in [('Plus de courant', 'page', 'Le tableau électrique'), ('Fuite d’eau', 'page', 'Couper l’eau'),
+                              ('Pas de chauffage', 'lien', 'Notice de la chaudière · pdf'), ('Pas d’internet', 'page', 'Wi-Fi'),
+                              ('Les poubelles', 'page', 'Les poubelles')]:
+        c += (f'<div class="cp"><span class="p">{ic("poignee", 15)}</span><span class="champ">{nom}</span><span class="fl">→</span>'
+              f'<span class="champ cible">{ic(sorte, 14)}<span class="f">{cible}</span>{ic("bas", 13)}</span><span class="x">{ic("fermer", 14)}</span></div>')
+    c += f'<div class="ajout" style="padding-left:0">{ic("plus", 16)}Choix</div>'
+    c += ('<div class="muet" style="margin-top:6px">La cible est une page de la fiche ou un lien vers un site. '
+          'Une page manquante se crée depuis la liste : « Nouvelle page… ».</div>')
     c += '</div>' + apercu('pc2-choix-unique-clair.html') + '</div></main>'
     ecrire('c3-editeur-choix-unique', 'clair', c, EDIT_CHOIX_CSS)
 
@@ -219,7 +215,7 @@ def ajouter_bloc_choix():
         ('chevron', 'Bouton vers une page', 'Un menu : chaque bouton ouvre une page de la fiche.', False),
         ('lien', 'Lien', 'Vers un site : une notice, un tutoriel.', False),
         ('coche', 'Choix multiples', 'On touche plusieurs choix : la fiche montre ce que donne leur combinaison.', False),
-        ('coche', 'Choix unique', 'On touche un choix : il ouvre une page, un lien, ou montre des propositions.', False),
+        ('coche', 'Choix unique', 'Une question, des choix : chacun ouvre sa page ou son lien.', False),
         ('scanner', 'Scanner un code-barres', 'Le visiteur scanne un article : ce qu’en dit le stock.', True),
         ('wifi', 'Wi-Fi', 'Le nom du réseau, le mot de passe, et son QR code.', False),
     ]:
