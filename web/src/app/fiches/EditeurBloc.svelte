@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ApiError } from '../../lib/api';
-  import { DESSINS, nouvelId, type Bloc, type Contenu, type Symptome } from '../../lib/fiches/types';
+  import { DESSINS, nouvelId, visible, type Bloc, type Choix, type ChoixVers, type Contenu, type Proposition, type Resultat } from '../../lib/fiches/types';
   import { api } from '../../lib/session.svelte';
   import type { Article, Tableau } from '../stock/donnees';
   import { imageDeLArticle } from '../stock/donnees';
@@ -24,14 +24,14 @@
     images: Record<string, string>;
     tableaux: Tableau[];
     stock: boolean;
-    /** Créer une page vers laquelle un bouton mène ; rend son identifiant. */
+    /** Créer une page vers laquelle un choix mène ; rend son identifiant. */
     onNouvellePage: (titre: string) => string;
   } = $props();
 
-  // ── Les articles d'un tableau, pour les symptômes ───────────────────
+  // ── Les articles d'un tableau, pour les propositions ─────────────────
   let articles = $state<Record<string, Article[]>>({});
   $effect(() => {
-    const t = bloc.type === 'symptomes' ? bloc.tableau : null;
+    const t = bloc.type === 'choixMultiples' ? bloc.tableau : null;
     if (!t || articles[t]) return;
     void api<Article[]>(`/stock/items?boardId=${t}`).then((liste) => (articles[t] = liste)).catch(() => {});
   });
@@ -44,15 +44,56 @@
     return undefined;
   }
 
-  let ouvert = $state<string | null>(null);
-  let ajoutArticle = $state('');
-
-  function ajouterSymptome() {
-    if (bloc.type !== 'symptomes') return;
-    const s: Symptome = { id: nouvelId(), nom: 'Nouveau symptôme', aSavoir: '', articles: [] };
-    bloc.symptomes.push(s);
-    ouvert = s.id;
+  // ── Les choix ───────────────────────────────────────────────────────
+  function choixVide(): Choix {
+    return { id: nouvelId(), image: null, titre: '', description: '', alt: '' };
   }
+
+  function ajouterChoix() {
+    if (bloc.type === 'choixUnique') bloc.choix.push({ ...choixVide(), vers: 'page', page: null, url: '' });
+    else if (bloc.type === 'choixMultiples') bloc.choix.push(choixVide());
+  }
+
+  function retirerChoix(i: number) {
+    if (bloc.type === 'choixUnique') bloc.choix.splice(i, 1);
+    if (bloc.type === 'choixMultiples') {
+      const [c] = bloc.choix.splice(i, 1);
+      for (const r of bloc.resultats) r.quand = r.quand.filter((q) => q !== c.id);
+    }
+  }
+
+  /** La cible choisie dans la liste : une page, une nouvelle page, ou un lien. */
+  function choisirCible(cible: { page: string | null; vers: string }, valeur: string, titre: string) {
+    if (valeur === '__lien') {
+      cible.vers = 'lien';
+    } else if (valeur === '__nouvelle') {
+      cible.page = onNouvellePage(titre.trim() || 'Nouvelle page');
+      cible.vers = 'page';
+    } else {
+      cible.page = valeur || null;
+      cible.vers = 'page';
+    }
+  }
+
+  function nomDuChoix(c: Choix, i: number): string {
+    return c.titre.trim() || c.alt.trim() || `Choix ${i + 1}`;
+  }
+
+  function ajouterResultat() {
+    if (bloc.type !== 'choixMultiples') return;
+    const r: Resultat = { id: nouvelId(), quand: [], aSavoir: '', vers: 'propositions', page: null, url: '', propositions: [] };
+    bloc.resultats.push(r);
+  }
+
+  function basculerQuand(r: Resultat, id: string) {
+    r.quand = r.quand.includes(id) ? r.quand.filter((q) => q !== id) : r.quand.length < 10 ? [...r.quand, id] : r.quand;
+  }
+
+  function proposition(article: string | null): Proposition {
+    return { id: nouvelId(), article, titre: '', note: '', image: null };
+  }
+
+  let ajoutArticle = $state<Record<string, string>>({});
 
   function deplacer<T>(liste: T[], i: number, sens: -1 | 1) {
     const j = i + sens;
@@ -60,14 +101,14 @@
     [liste[i], liste[j]] = [liste[j], liste[i]];
   }
 
-  // ── L'image ─────────────────────────────────────────────────────────
+  // ── Les images : celle d'un bloc image, d'un choix, d'une proposition ─
   let envoi = $state(false);
   let erreur = $state<string | null>(null);
-  async function envoyerImage(e: Event) {
+  async function envoyerImage(e: Event, cible: { image: string | null }) {
     const entree = e.currentTarget as HTMLInputElement;
     const fichier = entree.files?.[0];
     entree.value = '';
-    if (!fichier || bloc.type !== 'image') return;
+    if (!fichier) return;
     envoi = true;
     erreur = null;
     try {
@@ -75,7 +116,7 @@
       f.append('file', fichier);
       const r = await api<{ image: string }>(`/fiches/${ficheId}/images`, { method: 'POST', body: f });
       images[r.image] = URL.createObjectURL(fichier);
-      bloc.image = r.image;
+      cible.image = r.image;
     } catch (err) {
       erreur = err instanceof ApiError ? err.message : 'Le serveur ne répond pas.';
     } finally {
@@ -83,7 +124,6 @@
     }
   }
 
-  let nouvellePage = $state('');
   const autresPages = $derived(contenu.pages.filter((p) => p.id !== pageCourante));
 </script>
 
@@ -102,6 +142,59 @@
         {#each tableaux as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
       </select>
     </label>
+  {/if}
+{/snippet}
+
+{#snippet petiteImage(cible: { image: string | null }, taille: number)}
+  {#if cible.image}
+    <span class="petite-image" style:width="{taille}px" style:height="{taille}px">
+      {#if images[cible.image]}<img src={images[cible.image]} alt="" />{/if}
+      <button type="button" class="retirer-image" aria-label="Retirer l’image" onclick={() => (cible.image = null)}>×</button>
+    </span>
+  {:else}
+    <label class="ajout-image" style:width="{taille}px" style:height="{taille}px" title="Ajouter une image">
+      {@render dessin('image', 16)}<span>Image</span>
+      <input type="file" accept="image/*" disabled={envoi} onchange={(e) => envoyerImage(e, cible)} />
+    </label>
+  {/if}
+{/snippet}
+
+{#snippet ordre(liste: unknown[], i: number, retirer: () => void)}
+  <span class="ordre">
+    <button type="button" class="carre" aria-label="Monter" disabled={i === 0} onclick={() => deplacer(liste, i, -1)}>{@render dessin('haut')}</button>
+    <button type="button" class="carre" aria-label="Descendre" disabled={i === liste.length - 1} onclick={() => deplacer(liste, i, 1)}>{@render dessin('bas')}</button>
+    <button type="button" class="carre" aria-label="Retirer" onclick={retirer}>{@render dessin('poubelle')}</button>
+  </span>
+{/snippet}
+
+{#snippet champsDuChoix(c: Choix)}
+  <div class="champs">
+    <input bind:value={c.titre} maxlength="80" placeholder="Titre (facultatif)" aria-label="Titre" />
+    <input bind:value={c.description} maxlength="300" placeholder="Description (facultatif)" aria-label="Description" />
+    {#if c.image && !c.titre.trim()}
+      <input bind:value={c.alt} maxlength="200" placeholder="Ce que montre l’image, pour les lecteurs d’écran" aria-label="Texte de l’image" />
+    {/if}
+    {#if !visible(c)}<span class="muet">Sans image ni titre, ce choix ne s’affiche pas.</span>{/if}
+  </div>
+{/snippet}
+
+{#snippet cible(c: { page: string | null; vers: string; url: string }, titre: string, avecLien: boolean)}
+  <div class="rang">
+    <span class="muet">Ouvre</span>
+    <select
+      class="plein"
+      value={c.vers === 'lien' ? '__lien' : (c.page ?? '')}
+      onchange={(e) => choisirCible(c, (e.currentTarget as HTMLSelectElement).value, titre)}
+    >
+      <option value="">Choisir une page…</option>
+      {#each autresPages as p (p.id)}<option value={p.id}>{p.titre || 'Sans titre'}</option>{/each}
+      {#if contenu.pages.length < 20}<option value="__nouvelle">+ Nouvelle page{titre.trim() ? ` « ${titre.trim()} »` : ''}</option>{/if}
+      {#if avecLien}<option value="__lien">Un lien vers un site…</option>{/if}
+    </select>
+  </div>
+  {#if c.vers === 'lien'}
+    <input bind:value={c.url} maxlength="500" type="url" placeholder="https://…" aria-label="Adresse du lien" />
+    {#if c.url && !/^https?:\/\/\S+$/i.test(c.url)}<div class="encadre alerte">Une adresse qui commence par https:// ou http://.</div>{/if}
   {/if}
 {/snippet}
 
@@ -139,86 +232,126 @@
       {#if bloc.image && images[bloc.image]}<img class="apercu-image" src={images[bloc.image]} alt="" />{/if}
       <label class="bouton-fichier">
         {@render dessin('image', 17)}{bloc.image ? 'Changer de photo' : 'Choisir une photo'}
-        <input type="file" accept="image/*" disabled={envoi} onchange={envoyerImage} />
+        <input type="file" accept="image/*" disabled={envoi} onchange={(e) => bloc.type === 'image' && envoyerImage(e, bloc)} />
       </label>
       {#if envoi}<span class="muet">Envoi…</span>{/if}
       {#if erreur}<div class="encadre alerte">{erreur}</div>{/if}
     </div>
     <label><span>Légende <span class="muet">(facultatif)</span></span><input bind:value={bloc.legende} maxlength="200" /></label>
-  {:else if bloc.type === 'bouton'}
-    <label>
-      Ouvre la page
-      <select
-        value={bloc.page ?? ''}
-        onchange={(e) => {
-          const v = (e.currentTarget as HTMLSelectElement).value;
-          if (bloc.type === 'bouton') bloc.page = v || null;
-        }}
-      >
-        <option value="">Choisir…</option>
-        {#each autresPages as p (p.id)}<option value={p.id}>{p.titre}</option>{/each}
-      </select>
-    </label>
-    <form class="rang" onsubmit={(e) => { e.preventDefault(); if (bloc.type === 'bouton' && nouvellePage.trim()) { bloc.page = onNouvellePage(nouvellePage.trim()); if (!bloc.texte) bloc.texte = nouvellePage.trim(); nouvellePage = ''; } }}>
-      <input class="plein" bind:value={nouvellePage} maxlength="60" placeholder="Ou une nouvelle page : son titre" aria-label="Titre de la nouvelle page" />
-      <button type="submit" disabled={!nouvellePage.trim()}>Créer</button>
-    </form>
-    <label><span>Texte du bouton <span class="muet">(sinon le titre de la page)</span></span><input bind:value={bloc.texte} maxlength="80" /></label>
-    <label><span>Sous le texte <span class="muet">(facultatif)</span></span><input bind:value={bloc.sousTexte} maxlength="120" placeholder="Ce que la réserve propose" /></label>
   {:else if bloc.type === 'lien'}
     <label>Texte<input bind:value={bloc.texte} maxlength="80" placeholder="La notice du lave-linge" /></label>
     <label>Adresse<input bind:value={bloc.url} maxlength="500" type="url" placeholder="https://…" /></label>
     {#if bloc.url && !/^https?:\/\/\S+$/i.test(bloc.url)}<div class="encadre alerte">Une adresse qui commence par https:// ou http://.</div>{/if}
   {:else if bloc.type === 'scanner'}
     {@render choixTableau()}
-    <p class="muet">Le visiteur photographie le code-barres d’une boîte : la fiche montre l’article de ce tableau qui porte ce code (quantité, péremption, ce que vous en avez noté), et les symptômes pour lesquels il est proposé. Les autres tableaux restent invisibles.</p>
-  {:else if bloc.type === 'symptomes'}
-    {@render choixTableau()}
-    {#each bloc.symptomes as s, i (s.id)}
-      <div class="sympt" class:ouvert={ouvert === s.id}>
-        <div class="h">
-          <button type="button" class="titre-sympt" onclick={() => (ouvert = ouvert === s.id ? null : s.id)}>
-            <b>{s.nom || 'Sans nom'}</b>
-            <span class="muet">{s.articles.length} article{s.articles.length > 1 ? 's' : ''}</span>
-            {@render dessin(ouvert === s.id ? 'bas' : 'chevron')}
-          </button>
-          <button type="button" class="carre" aria-label="Monter" disabled={i === 0} onclick={() => bloc.type === 'symptomes' && deplacer(bloc.symptomes, i, -1)}>{@render dessin('haut')}</button>
-          <button type="button" class="carre" aria-label="Descendre" disabled={i === bloc.symptomes.length - 1} onclick={() => bloc.type === 'symptomes' && deplacer(bloc.symptomes, i, 1)}>{@render dessin('bas')}</button>
-        </div>
-        {#if ouvert === s.id}
-          <div class="c">
-            <label>Nom<input bind:value={s.nom} maxlength="60" /></label>
-            <label><span>À savoir avant tout <span class="muet">(en haut, en orange)</span></span><textarea bind:value={s.aSavoir} maxlength="500" rows="2" placeholder="Avant 3 mois, ou fièvre au-delà de 3 jours : appeler le médecin."></textarea></label>
-            <div class="champ">
-              <span>Dans la réserve, et ce qu’il faut savoir</span>
-              {#each s.articles as a, j (a.article)}
-                {@const art = article(a.article)}
-                <div class="art">
-                  {#if art}<Vignette icon={art.icon} color={art.color} image={imageDeLArticle(art)} taille={28} />{/if}
-                  <span class="plein nom-art">{art?.name ?? 'Article retiré du stock'}</span>
-                  <button type="button" class="carre" aria-label="Retirer" onclick={() => s.articles.splice(j, 1)}>{@render dessin('poubelle')}</button>
-                </div>
-                <input class="note" bind:value={a.note} maxlength="300" placeholder="Adulte : 1 g toutes les 6 h, 4 g par jour au plus." aria-label="Note" />
-              {/each}
-              {#if bloc.tableau}
-                <select
-                  bind:value={ajoutArticle}
-                  onchange={() => {
-                    if (ajoutArticle) s.articles.push({ article: ajoutArticle, note: '' });
-                    ajoutArticle = '';
-                  }}
-                >
-                  <option value="">+ Article de la réserve…</option>
-                  {#each (articles[bloc.tableau] ?? []).filter((x) => !s.articles.some((a) => a.article === x.id)) as x (x.id)}<option value={x.id}>{x.name}</option>{/each}
-                </select>
-              {/if}
-            </div>
-            <button type="button" class="danger" onclick={() => { if (bloc.type === 'symptomes') { bloc.symptomes.splice(i, 1); ouvert = null; } }}>Retirer ce symptôme</button>
+    <p class="muet">Le visiteur photographie le code-barres d’un article : la fiche montre l’article de ce tableau qui porte ce code (quantité, péremption, ce que vous en avez noté), et les choix pour lesquels un bloc « Choix multiples » le propose. Les autres tableaux restent invisibles.</p>
+  {:else if bloc.type === 'choixUnique'}
+    <label><span>Question <span class="muet">(facultatif)</span></span><input bind:value={bloc.question} maxlength="160" placeholder="Un souci ?" /></label>
+    <div class="champ">
+      <span>Les choix <span class="muet">— chacun ouvre sa page ou son lien</span></span>
+      {#each bloc.choix as c, i (c.id)}
+        <div class="carte-choix">
+          <div class="rang haut">
+            {@render petiteImage(c, 56)}
+            {@render champsDuChoix(c)}
+            {@render ordre(bloc.choix, i, () => retirerChoix(i))}
           </div>
-        {/if}
-      </div>
-    {/each}
-    {#if bloc.symptomes.length < 40}<button type="button" class="ajout" onclick={ajouterSymptome}>+ Symptôme</button>{/if}
+          {@render cible(c as ChoixVers, c.titre, true)}
+        </div>
+      {/each}
+      {#if bloc.choix.length < 30}<button type="button" class="ajout" onclick={ajouterChoix}>+ Choix</button>{/if}
+    </div>
+    {#if erreur}<div class="encadre alerte">{erreur}</div>{/if}
+  {:else if bloc.type === 'choixMultiples'}
+    {@const choix = bloc.choix}
+    <label><span>Question <span class="muet">(facultatif)</span></span><input bind:value={bloc.question} maxlength="160" placeholder="Qu’est-ce qui ne va pas ?" /></label>
+    <div class="champ">
+      <span>Tous les choix <span class="muet">— image, titre, description : chacun facultatif</span></span>
+      {#each bloc.choix as c, i (c.id)}
+        <div class="carte-choix">
+          <div class="rang haut">
+            {@render petiteImage(c, 48)}
+            {@render champsDuChoix(c)}
+            {@render ordre(bloc.choix, i, () => retirerChoix(i))}
+          </div>
+        </div>
+      {/each}
+      {#if bloc.choix.length < 40}<button type="button" class="ajout" onclick={ajouterChoix}>+ Choix</button>{/if}
+    </div>
+
+    <div class="champ">
+      <span>Ce que donnent les choix</span>
+      <span class="muet">Un résultat s’affiche quand tous ses choix sont touchés ; les combinaisons les plus précises d’abord.</span>
+      {#each bloc.resultats as r, i (r.id)}
+        <div class="carte-choix">
+          <div class="rang haut">
+            <div class="plein quand">
+              <span class="muet">Quand</span>
+              {#each choix as c, j (c.id)}
+                <button type="button" class="puce" class:oui={r.quand.includes(c.id)} aria-pressed={r.quand.includes(c.id)} onclick={() => basculerQuand(r, c.id)}>{nomDuChoix(c, j)}</button>
+              {:else}
+                <span class="muet">ajoutez d’abord des choix</span>
+              {/each}
+            </div>
+            {#if bloc.type === 'choixMultiples'}{@render ordre(bloc.resultats, i, () => bloc.type === 'choixMultiples' && bloc.resultats.splice(i, 1))}{/if}
+          </div>
+          {#if r.quand.length === 0 && choix.length}<span class="muet">Touchez les choix de cette combinaison.</span>{/if}
+          <div class="segment">
+            <button type="button" class:actif={r.vers === 'propositions'} onclick={() => (r.vers = 'propositions')}>Propositions</button>
+            <button type="button" class:actif={r.vers === 'page'} onclick={() => (r.vers = 'page')}>Page</button>
+            <button type="button" class:actif={r.vers === 'lien'} onclick={() => (r.vers = 'lien')}>Lien</button>
+          </div>
+          {#if r.vers === 'propositions'}
+            {#each r.propositions as x, k (x.id)}
+              {@const art = x.article ? article(x.article) : undefined}
+              <div class="art">
+                {#if x.article}
+                  {#if art}<Vignette icon={art.icon} color={art.color} image={imageDeLArticle(art)} taille={28} />{/if}
+                  <span class="plein nom-art">{art?.name ?? (articles[bloc.tableau ?? ''] ? 'Article retiré du stock' : 'Article du stock')}</span>
+                {:else}
+                  {@render petiteImage(x, 32)}
+                  <input class="plein" bind:value={x.titre} maxlength="80" placeholder="Une proposition : « Se reposer »" aria-label="Proposition" />
+                {/if}
+                <button type="button" class="carre" aria-label="Retirer" onclick={() => r.propositions.splice(k, 1)}>{@render dessin('poubelle')}</button>
+              </div>
+              <input class="note" bind:value={x.note} maxlength="300" placeholder="Note (facultatif) : « Adulte : 1 g toutes les 6 h »" aria-label="Note" />
+            {/each}
+            {#if r.propositions.length < 20}
+              <div class="rang">
+                {#if stock && bloc.tableau}
+                  <select
+                    class="plein"
+                    bind:value={ajoutArticle[r.id]}
+                    onchange={() => {
+                      if (ajoutArticle[r.id]) r.propositions.push(proposition(ajoutArticle[r.id]));
+                      ajoutArticle[r.id] = '';
+                    }}
+                  >
+                    <option value="">+ Article du stock…</option>
+                    {#each (articles[bloc.tableau] ?? []).filter((a) => !r.propositions.some((x) => x.article === a.id)) as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
+                  </select>
+                {/if}
+                <button type="button" onclick={() => r.propositions.push(proposition(null))}>+ Proposition libre</button>
+              </div>
+            {/if}
+          {:else}
+            {@render cible(r, r.quand.map((q) => choix.find((c) => c.id === q)?.titre ?? '').filter(Boolean).join(' + '), r.vers === 'lien')}
+          {/if}
+          <input bind:value={r.aSavoir} maxlength="500" placeholder="À savoir (facultatif), en orange : « Avant 3 mois : appeler le médecin »" aria-label="À savoir" />
+        </div>
+      {/each}
+      {#if bloc.resultats.length < 60}<button type="button" class="ajout" onclick={ajouterResultat}>+ Résultat</button>{/if}
+    </div>
+    {#if stock}
+      <label>
+        <span>Tableau du stock <span class="muet">(pour proposer des articles)</span></span>
+        <select value={bloc.tableau ?? ''} onchange={(e) => bloc.type === 'choixMultiples' && (bloc.tableau = (e.currentTarget as HTMLSelectElement).value || null)}>
+          <option value="">Aucun</option>
+          {#each tableaux as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+        </select>
+      </label>
+    {/if}
+    {#if erreur}<div class="encadre alerte">{erreur}</div>{/if}
   {:else if bloc.type === 'wifi'}
     <label>Nom du réseau<input bind:value={bloc.reseau} maxlength="32" placeholder="Box-Dupont-Invités" /></label>
     <label>
@@ -345,42 +478,104 @@
     cursor: pointer;
   }
 
-  .sympt {
+  .carte-choix {
     border: 1px solid var(--trait);
     border-radius: 6px;
-  }
-
-  .sympt .h {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 8px 4px 4px;
-  }
-
-  .sympt.ouvert .h {
-    border-bottom: 1px solid var(--trait);
-  }
-
-  .titre-sympt {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    border: none;
-    background: transparent;
-    text-align: left;
-    min-height: 40px;
-  }
-
-  .titre-sympt b {
-    flex: 1;
-  }
-
-  .sympt .c {
-    padding: 10px 12px 12px;
+    padding: 8px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 6px;
+    font-weight: 400;
+  }
+
+  .rang.haut {
+    align-items: flex-start;
+  }
+
+  .champs {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .ordre {
+    display: flex;
+    gap: 4px;
+    flex: none;
+  }
+
+  .petite-image,
+  .ajout-image {
+    flex: none;
+    border-radius: 6px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .petite-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .retirer-image {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 20px;
+    height: 20px;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 14px;
+    line-height: 1;
+  }
+
+  .ajout-image {
+    border: 1px dashed var(--trait-net);
+    color: var(--gris);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    font-size: 10px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .ajout-image input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .quand {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .puce {
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: 14px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .puce.oui {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-encre);
   }
 
   .art {
@@ -399,10 +594,5 @@
     margin-left: 38px;
     width: calc(100% - 38px);
     font-weight: 400;
-  }
-
-  .danger {
-    align-self: flex-start;
-    color: var(--rouge);
   }
 </style>

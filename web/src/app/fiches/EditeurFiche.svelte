@@ -2,7 +2,7 @@
   import { ApiError } from '../../lib/api';
   import { barre } from '../../lib/barre.svelte';
   import RenduFiche from '../../lib/fiches/RenduFiche.svelte';
-  import { DESSINS, TYPES_DE_BLOCS, blocVide, nouvelId, type ArticleVisible, type Bloc, type Contenu, type Rendu, type TypeDeBloc } from '../../lib/fiches/types';
+  import { DESSINS, TYPES_DE_BLOCS, blocVide, imagesDuContenu, nouvelId, type ArticleVisible, type Bloc, type Contenu, type Rendu, type TypeDeBloc } from '../../lib/fiches/types';
   import { pluginActif } from '../../lib/plugins.svelte';
   import { aller } from '../../lib/route.svelte';
   import { api, imageProtegee, session } from '../../lib/session.svelte';
@@ -23,7 +23,7 @@
   let { id }: { id: string } = $props();
 
   let fiche = $state<Fiche | null>(null);
-  let contenu = $state<Contenu>({ pages: [] });
+  let contenu = $state<Contenu>({ avertissementSante: false, pages: [] });
   let pageId = $state('');
   let blocId = $state<string | null>(null);
   let mode = $state<'brouillon' | 'publie'>('brouillon');
@@ -88,13 +88,12 @@
   });
 
   $effect(() => {
-    for (const p of [...contenu.pages, ...(fiche?.publie?.pages ?? [])])
-      for (const b of p.blocs)
-        if (b.type === 'image' && b.image && !(b.image in images)) {
-          const nom = b.image;
-          images[nom] = '';
-          void imageProtegee(`/api/v1/fiches/${ficheId}/images/${nom}`).then((u) => u && (images[nom] = u));
-        }
+    const noms = [...imagesDuContenu(contenu), ...(fiche?.publie ? imagesDuContenu(fiche.publie) : [])];
+    for (const nom of noms)
+      if (!(nom in images)) {
+        images[nom] = '';
+        void imageProtegee(`/api/v1/fiches/${ficheId}/images/${nom}`).then((u) => u && (images[nom] = u));
+      }
   });
 
   async function chercher(bloc: Extract<Bloc, { type: 'scanner' }>, code: string): Promise<ArticleVisible | null> {
@@ -140,7 +139,7 @@
     dialogue = null;
     if (!page) return;
     const b = blocVide(type);
-    if ((b.type === 'scanner' || b.type === 'symptomes') && tableaux.length === 1) b.tableau = tableaux[0].id;
+    if ((b.type === 'scanner' || b.type === 'choixMultiples') && tableaux.length === 1) b.tableau = tableaux[0].id;
     page.blocs.push(b);
     blocId = b.id;
   }
@@ -179,14 +178,14 @@
         return `${b.numeros.filter((n) => n.numero).length} numéro${b.numeros.filter((n) => n.numero).length > 1 ? 's' : ''}`;
       case 'image':
         return court(b.legende || (b.image ? 'Une photo' : 'Pas de photo'));
-      case 'bouton':
-        return `→ ${contenu.pages.find((p) => p.id === b.page)?.titre ?? 'aucune page'}`;
+      case 'choixUnique':
+        return court(b.question || `${b.choix.length} choix`);
       case 'lien':
         return court(b.texte || b.url || 'Vide');
       case 'scanner':
         return tableau(b.tableau);
-      case 'symptomes':
-        return `${b.symptomes.length} symptôme${b.symptomes.length > 1 ? 's' : ''} · ${tableau(b.tableau)}`;
+      case 'choixMultiples':
+        return `${b.choix.length} choix · ${b.resultats.length} résultat${b.resultats.length > 1 ? 's' : ''}`;
       case 'wifi':
         return b.reseau || 'Vide';
     }
@@ -275,6 +274,10 @@
         {#if page.blocs.length < 40}
           <button type="button" class="ajout" onclick={() => (dialogue = 'ajout')}>+ Ajouter un bloc</button>
         {/if}
+        <label class="avert-sante">
+          <input type="checkbox" bind:checked={contenu.avertissementSante} />
+          <span>Avertissement santé en bas de chaque page <span class="muet">« ce n’est pas un avis médical », 15, 112, centre antipoison</span></span>
+        </label>
         <p class="etat-sauvegarde muet">
           {sauvegarde === 'envoi' ? 'Enregistrement…' : sauvegarde === 'erreur' ? 'Brouillon non enregistré : le serveur ne répond pas.' : 'Brouillon enregistré.'}
         </p>
@@ -296,9 +299,9 @@
           <div class="tete-bloc"><b>Page</b></div>
           <label class="champ">Titre<input bind:value={page.titre} maxlength="60" /></label>
           {#if contenu.pages[0]?.id === page.id}
-            <p class="muet">La page qu’ouvre le QR code. Les autres pages s’ouvrent par un bloc « Bouton vers une page ».</p>
+            <p class="muet">La page qu’ouvre le QR code. Les autres pages s’ouvrent par un bloc « Choix unique », ou par un résultat d’un bloc « Choix multiples ».</p>
           {:else}
-            <p class="muet">Elle s’ouvre par un bloc « Bouton vers une page », sur l’accueil ou une autre page.</p>
+            <p class="muet">Elle s’ouvre par un bloc « Choix unique » (ou un résultat de « Choix multiples »), sur l’accueil ou une autre page.</p>
             <button type="button" class="danger" onclick={supprimerPage}>Supprimer cette page</button>
           {/if}
           {#if page.blocs.length === 0}
@@ -390,6 +393,34 @@
     background: var(--surface-douce);
     color: var(--encre-douce);
     border: 1px solid var(--trait);
+  }
+
+  .avert-sante {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    font-size: 13px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--trait);
+  }
+
+  .avert-sante input {
+    margin: 2px 0 0;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .avert-sante > span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .avert-sante .muet {
+    display: block;
   }
 
   .cols {

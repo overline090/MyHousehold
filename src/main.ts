@@ -34,7 +34,15 @@ async function bootstrap(): Promise<void> {
     ],
   });
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        // Les images protégées (stock, fiches) et celles qu'on vient de
+        // choisir s'affichent par une adresse blob: créée dans la page.
+        directives: { 'img-src': ["'self'", 'data:', 'blob:'] },
+      },
+    }),
+  );
 
   // Le client est une application mobile, pas un navigateur : aucune
   // origine n'a besoin d'être autorisée par défaut.

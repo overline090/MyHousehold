@@ -659,21 +659,28 @@ Wi-Fi des invités, les consignes de la baby-sitter. Elle se compose ici, côté
 | `POST` | `/fiches/:id/publier` | `MANAGE_TASKS` | Le brouillon devient ce que voient les visiteurs |
 | `GET` | `/fiches/:id/qr` | `MANAGE_TASKS` | `{ lien, svg, local, base }` : le lien du QR code, et s'il ne marche que sur le réseau de la maison |
 | `POST` | `/fiches/:id/qr` | `MANAGE_TASKS` | Nouveau QR code : les anciens cessent de marcher |
-| `POST` | `/fiches/:id/images` | `MANAGE_TASKS` | Une photo (champ `file`) : `{ image }`, le nom à mettre dans un bloc `image` |
+| `POST` | `/fiches/:id/images` | `MANAGE_TASKS` | Une photo (champ `file`) : `{ image }`, le nom à mettre dans un bloc `image`, un choix ou une proposition |
 | `GET` | `/fiches/:id/images/:nom` | `MANAGE_TASKS` | |
 | `POST` | `/fiches/apercu` | `MANAGE_TASKS` | `{ contenu }` → `{ articles, wifi, medicale }` : ce qu'il faut pour dessiner l'aperçu |
 | `GET` | `/fiches/scan?tableau=&code=` | `MANAGE_TASKS` | Le scanner de l'aperçu : `{ article }` |
 | `GET` | `/public/fiches/:slug` | aucun, clé en en-tête `X-Cle-Fiche` | La fiche publiée : `{ foyer, nom, icone, couleur, contenu, images, articles, wifi, medicale }` |
 | `GET` | `/public/fiches/:slug/scan?bloc=&code=` | idem | L'article du tableau de ce bloc `scanner` qui porte ce code, ou `null` |
 
-**Contenu** : `{ pages: [{ id, titre, blocs }] }`, la première page étant l'accueil
-(1 à 20 pages, 40 blocs par page). Les blocs : `texte { titre, texte }`, `attention {
-niveau: orange|rouge, texte }`, `numeros { titre, numeros: [{ nom, numero }] }`,
-`image { image, legende }`, `bouton { texte, sousTexte, page }`, `lien { texte, url }`
-(http ou https seulement), `scanner { tableau }`, `symptomes { tableau, symptomes: [{
-id, nom, aSavoir, articles: [{ article, note }] }] }`, `wifi { reseau, motDePasse,
+**Contenu** : `{ avertissementSante, pages: [{ id, titre, blocs }] }`, la première page
+étant l'accueil (1 à 20 pages, 40 blocs par page) ; `avertissementSante` (booléen)
+affiche « ce n'est pas un avis médical » en bas de chaque page, et donne `medicale`.
+Les blocs : `texte { titre, texte }`, `attention { niveau: orange|rouge, texte }`,
+`numeros { titre, numeros: [{ nom, numero }] }`, `image { image, legende }`, `lien {
+texte, url }` (http ou https seulement), `choixUnique { question, choix: [{ id, image,
+titre, description, alt, vers: page|lien, page, url }] }` (30 choix),
+`choixMultiples { question, tableau, choix: [{ id, image, titre, description, alt }],
+resultats: [{ id, quand: [idDeChoix], aSavoir, vers: propositions|page|lien, page, url,
+propositions: [{ id, article, titre, note, image }] }] }` (40 choix, 60 résultats,
+10 choix par combinaison, 20 propositions ; `article` est un article du stock, sinon
+la proposition est libre), `scanner { tableau }`, `wifi { reseau, motDePasse,
 securite: WPA|WEP|nopass }`. Chacun a un `id` court (`[a-z0-9]{1,24}`) unique dans la
-fiche. Un contenu invalide répond `400 VALIDATION_FAILED`.
+fiche. Un contenu invalide répond `400 VALIDATION_FAILED`. Les anciens blocs `bouton`
+et `symptomes` (avant 0.19) sont convertis à la lecture et à l'écriture.
 
 **Accès** : le QR code mène à `/f/<slug>#<clé>`. La clé (128 bits) est dans le
 fragment, que le navigateur n'envoie jamais : la page la transmet elle-même en

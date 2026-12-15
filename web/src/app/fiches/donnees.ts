@@ -36,10 +36,10 @@ const NOMS_DES_BLOCS: Record<string, string> = {
   attention: 'Attention',
   numeros: 'Numéros utiles',
   image: 'Image',
-  bouton: 'Boutons',
   lien: 'Lien',
+  choixUnique: 'Choix unique',
+  choixMultiples: 'Choix multiples',
   scanner: 'Scanner',
-  symptomes: 'Symptômes',
   wifi: 'Wi-Fi',
 };
 

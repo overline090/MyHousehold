@@ -19,6 +19,7 @@ import {
   estMedicale,
   imagesCitees,
   lireContenu,
+  migrerContenu,
   texteWifi,
   tousLesBlocs,
   type Contenu,
@@ -112,7 +113,8 @@ export class FichesService {
       icone: f.icon,
       couleur: f.color,
       publiee: f.published !== null,
-      modifiee: f.published === null || JSON.stringify(f.published) !== JSON.stringify(f.draft),
+      modifiee:
+        f.published === null || JSON.stringify(f.published) !== JSON.stringify(f.draft),
       publieeLe: f.publishedAt,
       pages: brouillon.pages.length,
       blocs: types,
@@ -136,12 +138,19 @@ export class FichesService {
 
   async get(id: string) {
     const f = await this.require(id);
-    return { ...this.resume(f), brouillon: lireContenu(f.draft), publie: f.published ? lireContenu(f.published) : null };
+    return {
+      ...this.resume(f),
+      brouillon: lireContenu(f.draft),
+      publie: f.published ? lireContenu(f.published) : null,
+    };
   }
 
   async require(id: string): Promise<FicheRow> {
     const foyer = await this.foyer();
-    const f = await this.prisma.fiche.findFirst({ where: { id, householdId: foyer.id, deletedAt: null }, select: FICHE });
+    const f = await this.prisma.fiche.findFirst({
+      where: { id, householdId: foyer.id, deletedAt: null },
+      select: FICHE,
+    });
     if (!f) throw AppException.notFound("Cette fiche n'existe pas.");
     return f;
   }
@@ -149,7 +158,10 @@ export class FichesService {
   async create(dto: { nom: string; icone?: string | null; couleur?: string | null }) {
     const foyer = await this.foyer();
     const contenu = contenuDeDepart();
-    const dernier = await this.prisma.fiche.aggregate({ where: { householdId: foyer.id, deletedAt: null }, _max: { position: true } });
+    const dernier = await this.prisma.fiche.aggregate({
+      where: { householdId: foyer.id, deletedAt: null },
+      _max: { position: true },
+    });
     const f = await this.prisma.fiche.create({
       data: {
         householdId: foyer.id,
@@ -168,11 +180,23 @@ export class FichesService {
   private async slugLibre(): Promise<string> {
     for (;;) {
       const slug = nouveauSlug();
-      if (!(await this.prisma.fiche.findUnique({ where: { slug }, select: { id: true } }))) return slug;
+      if (
+        !(await this.prisma.fiche.findUnique({ where: { slug }, select: { id: true } }))
+      )
+        return slug;
     }
   }
 
-  async update(id: string, dto: { nom?: string; icone?: string | null; couleur?: string | null; brouillon?: unknown; position?: number }) {
+  async update(
+    id: string,
+    dto: {
+      nom?: string;
+      icone?: string | null;
+      couleur?: string | null;
+      brouillon?: unknown;
+      position?: number;
+    },
+  ) {
     await this.require(id);
     let brouillon: Contenu | undefined;
     if (dto.brouillon !== undefined) brouillon = this.valider(dto.brouillon);
@@ -190,9 +214,14 @@ export class FichesService {
   }
 
   valider(brut: unknown): Contenu {
-    const r = contenuSchema.safeParse(brut);
+    // Un onglet ouvert avant la mise à jour envoie encore l'ancienne forme.
+    const r = contenuSchema.safeParse(migrerContenu(brut));
     if (!r.success) {
-      throw AppException.badRequest(ErrorCode.VALIDATION_FAILED, 'Le contenu de la fiche n’est pas valide.', { problemes: r.error.issues.slice(0, 5) });
+      throw AppException.badRequest(
+        ErrorCode.VALIDATION_FAILED,
+        'Le contenu de la fiche n’est pas valide.',
+        { problemes: r.error.issues.slice(0, 5) },
+      );
     }
     return r.data;
   }
@@ -210,13 +239,19 @@ export class FichesService {
 
   async remove(id: string) {
     await this.require(id);
-    await this.prisma.fiche.update({ where: { id }, data: { deletedAt: this.clock.now() } });
+    await this.prisma.fiche.update({
+      where: { id },
+      data: { deletedAt: this.clock.now() },
+    });
     await this.images.removeAll(id);
   }
 
   async nouvelleCle(id: string) {
     await this.require(id);
-    await this.prisma.fiche.update({ where: { id }, data: { keyGeneration: { increment: 1 } } });
+    await this.prisma.fiche.update({
+      where: { id },
+      data: { keyGeneration: { increment: 1 } },
+    });
     return this.qr(id);
   }
 
@@ -225,7 +260,11 @@ export class FichesService {
     const f = await this.require(id);
     const base = this.network.baseDesFiches();
     const lien = `${base.url}/f/${f.slug}#${cleDeFiche(this.secret, f.id, f.keyGeneration)}`;
-    const svg = await QRCode.toString(lien, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' });
+    const svg = await QRCode.toString(lien, {
+      type: 'svg',
+      margin: 0,
+      errorCorrectionLevel: 'M',
+    });
     return { lien, svg, local: base.local, base: base.url };
   }
 
@@ -263,14 +302,21 @@ export class FichesService {
     if (!/^[a-z0-9]{6,20}$/.test(slug)) throw introuvable();
     const foyer = await this.foyer();
     if ((foyer.plugins as Record<string, boolean>)?.fiches !== true) throw introuvable();
-    const f = await this.prisma.fiche.findFirst({ where: { slug, householdId: foyer.id, deletedAt: null }, select: FICHE });
-    if (!f || f.published === null || !cleValide(this.secret, f.id, f.keyGeneration, cle)) throw introuvable();
+    const f = await this.prisma.fiche.findFirst({
+      where: { slug, householdId: foyer.id, deletedAt: null },
+      select: FICHE,
+    });
+    if (!f || f.published === null || !cleValide(this.secret, f.id, f.keyGeneration, cle))
+      throw introuvable();
     return { foyer, f, contenu: lireContenu(f.published) };
   }
 
   async lire(slug: string, cle: unknown) {
     const { foyer, f, contenu } = await this.publiee(slug, cle);
-    await this.prisma.fiche.update({ where: { id: f.id }, data: { scanCount: { increment: 1 }, lastScanAt: this.clock.now() } });
+    await this.prisma.fiche.update({
+      where: { id: f.id },
+      data: { scanCount: { increment: 1 }, lastScanAt: this.clock.now() },
+    });
     return {
       foyer: foyer.name,
       nom: f.name,
@@ -300,14 +346,21 @@ export class FichesService {
     const wifi: Record<string, string> = {};
     for (const b of tousLesBlocs(contenu)) {
       if (b.type === 'wifi' && b.reseau) {
-        wifi[b.id] = await QRCode.toString(texteWifi(b.reseau, b.motDePasse, b.securite), { type: 'svg', margin: 0 });
+        wifi[b.id] = await QRCode.toString(
+          texteWifi(b.reseau, b.motDePasse, b.securite),
+          { type: 'svg', margin: 0 },
+        );
       }
     }
     const articles: Record<string, ArticleVisible> = {};
     const ids = articlesCites(contenu);
     if (ids.length > 0 && this.stockActif(foyer)) {
       const rows = await this.prisma.stockItem.findMany({
-        where: { id: { in: ids }, deletedAt: null, board: { householdId: foyer.id, deletedAt: null } },
+        where: {
+          id: { in: ids },
+          deletedAt: null,
+          board: { householdId: foyer.id, deletedAt: null },
+        },
       });
       const aujourdHui = todayIn(foyer.timezone, this.clock.now());
       for (const r of rows) articles[r.id] = await this.visible(r, aujourdHui);
@@ -315,17 +368,37 @@ export class FichesService {
     return { articles, wifi, medicale: estMedicale(contenu) };
   }
 
-  private async chercher(foyer: { id: string; timezone: string; plugins: Prisma.JsonValue }, tableau: string, code: string) {
+  private async chercher(
+    foyer: { id: string; timezone: string; plugins: Prisma.JsonValue },
+    tableau: string,
+    code: string,
+  ) {
     const propre = code.trim().slice(0, 100);
     if (!propre || !this.stockActif(foyer)) return null;
     const r = await this.prisma.stockItem.findFirst({
-      where: { boardId: tableau, barcode: { in: variantesDuCode(propre) }, deletedAt: null, board: { householdId: foyer.id, deletedAt: null } },
+      where: {
+        boardId: tableau,
+        barcode: { in: variantesDuCode(propre) },
+        deletedAt: null,
+        board: { householdId: foyer.id, deletedAt: null },
+      },
     });
     return r ? this.visible(r, todayIn(foyer.timezone, this.clock.now())) : null;
   }
 
   private async visible(
-    r: { id: string; name: string; icon: string | null; color: string | null; imagePath: string | null; quantity: number; minimum: number | null; expiresOn: Date | null; detail: string | null; link: string | null },
+    r: {
+      id: string;
+      name: string;
+      icon: string | null;
+      color: string | null;
+      imagePath: string | null;
+      quantity: number;
+      minimum: number | null;
+      expiresOn: Date | null;
+      detail: string | null;
+      link: string | null;
+    },
     aujourdHui: string,
   ): Promise<ArticleVisible> {
     const perime = r.expiresOn ? r.expiresOn.toISOString().slice(0, 10) : null;
@@ -333,11 +406,19 @@ export class FichesService {
     limite.setUTCDate(limite.getUTCDate() + JOURS_AVANT_PEREMPTION);
     let image: string | null = null;
     if (r.imagePath) {
-      const donnees = await readFile(this.stockImages.absolu(r.imagePath)).catch(() => null);
+      const donnees = await readFile(this.stockImages.absolu(r.imagePath)).catch(
+        () => null,
+      );
       if (donnees) image = `data:image/webp;base64,${donnees.toString('base64')}`;
     }
     const etat: ArticleVisible['etat'] =
-      r.quantity <= 0 ? 'vide' : perime && perime < aujourdHui ? 'perime' : perime && perime <= limite.toISOString().slice(0, 10) ? 'bientot' : 'ok';
+      r.quantity <= 0
+        ? 'vide'
+        : perime && perime < aujourdHui
+          ? 'perime'
+          : perime && perime <= limite.toISOString().slice(0, 10)
+            ? 'bientot'
+            : 'ok';
     return {
       id: r.id,
       nom: r.name,

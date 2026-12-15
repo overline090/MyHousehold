@@ -7,17 +7,47 @@ export type Bloc =
   | { type: 'attention'; id: string; niveau: 'orange' | 'rouge'; texte: string }
   | { type: 'numeros'; id: string; titre: string; numeros: { nom: string; numero: string }[] }
   | { type: 'image'; id: string; image: string | null; legende: string }
-  | { type: 'bouton'; id: string; texte: string; sousTexte: string; page: string | null }
   | { type: 'lien'; id: string; texte: string; url: string }
+  | { type: 'choixUnique'; id: string; question: string; choix: ChoixVers[] }
+  | { type: 'choixMultiples'; id: string; question: string; tableau: string | null; choix: Choix[]; resultats: Resultat[] }
   | { type: 'scanner'; id: string; tableau: string | null }
-  | { type: 'symptomes'; id: string; tableau: string | null; symptomes: Symptome[] }
   | { type: 'wifi'; id: string; reseau: string; motDePasse: string; securite: 'WPA' | 'WEP' | 'nopass' };
 
-export interface Symptome {
+/** Un choix : image, titre, description, chacun facultatif (au moins une image ou un titre pour s'afficher). */
+export interface Choix {
   id: string;
-  nom: string;
+  image: string | null;
+  titre: string;
+  description: string;
+  /** Lu par les lecteurs d'écran quand l'image est seule. */
+  alt: string;
+}
+
+/** Un choix unique : il ouvre une page de la fiche, ou un site. */
+export interface ChoixVers extends Choix {
+  vers: 'page' | 'lien';
+  page: string | null;
+  url: string;
+}
+
+/** Un article du stock, ou une proposition libre (titre, image), avec une note. */
+export interface Proposition {
+  id: string;
+  article: string | null;
+  titre: string;
+  note: string;
+  image: string | null;
+}
+
+/** Ce que donnent des choix multiples quand tous ceux de `quand` sont touchés. */
+export interface Resultat {
+  id: string;
+  quand: string[];
   aSavoir: string;
-  articles: { article: string; note: string }[];
+  vers: 'propositions' | 'page' | 'lien';
+  page: string | null;
+  url: string;
+  propositions: Proposition[];
 }
 
 export interface PageFiche {
@@ -27,6 +57,8 @@ export interface PageFiche {
 }
 
 export interface Contenu {
+  /** L'avertissement « ce n'est pas un avis médical », en bas de chaque page. */
+  avertissementSante: boolean;
   pages: PageFiche[];
 }
 
@@ -61,7 +93,7 @@ export interface EnTeteFiche {
 
 export type TypeDeBloc = Bloc['type'];
 
-/** Un identifiant court pour une page, un bloc, un symptôme : unique dans la fiche. */
+/** Un identifiant court pour une page, un bloc, un choix : unique dans la fiche. */
 export function nouvelId(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
@@ -77,14 +109,14 @@ export function blocVide(type: TypeDeBloc): Bloc {
       return { type, id, titre: 'Numéros utiles', numeros: [{ nom: '', numero: '' }] };
     case 'image':
       return { type, id, image: null, legende: '' };
-    case 'bouton':
-      return { type, id, texte: '', sousTexte: '', page: null };
     case 'lien':
       return { type, id, texte: '', url: '' };
     case 'scanner':
       return { type, id, tableau: null };
-    case 'symptomes':
-      return { type, id, tableau: null, symptomes: [] };
+    case 'choixUnique':
+      return { type, id, question: '', choix: [] };
+    case 'choixMultiples':
+      return { type, id, question: '', tableau: null, choix: [], resultats: [] };
     case 'wifi':
       return { type, id, reseau: '', motDePasse: '', securite: 'WPA' };
   }
@@ -95,10 +127,10 @@ export const TYPES_DE_BLOCS: { type: TypeDeBloc; nom: string; description: strin
   { type: 'attention', nom: 'Attention', description: 'Un encadré orange ou rouge, en haut de la page.', icone: 'attention' },
   { type: 'numeros', nom: 'Numéros utiles', description: 'Un nom, un numéro : on appelle d’un toucher.', icone: 'tel' },
   { type: 'image', nom: 'Image', description: 'Une photo : où est rangé quoi.', icone: 'image' },
-  { type: 'bouton', nom: 'Bouton vers une page', description: 'Un menu : chaque bouton ouvre une page de la fiche.', icone: 'chevron' },
   { type: 'lien', nom: 'Lien', description: 'Vers un site : une notice, un tutoriel.', icone: 'lien' },
-  { type: 'scanner', nom: 'Scanner un code-barres', description: 'Le visiteur scanne une boîte : ce qu’en dit la réserve.', icone: 'scanner', stock: true },
-  { type: 'symptomes', nom: 'Symptômes', description: 'Une liste de symptômes : ce que la réserve propose pour chacun.', icone: 'thermometre', stock: true },
+  { type: 'choixUnique', nom: 'Choix unique', description: 'Une question, des choix : chacun ouvre sa page ou son lien.', icone: 'chevron' },
+  { type: 'choixMultiples', nom: 'Choix multiples', description: 'On touche plusieurs choix : la fiche montre ce que donne leur combinaison.', icone: 'coche' },
+  { type: 'scanner', nom: 'Scanner un code-barres', description: 'Le visiteur scanne un article : ce qu’en dit le stock.', icone: 'scanner', stock: true },
   { type: 'wifi', nom: 'Wi-Fi', description: 'Le nom du réseau, le mot de passe, et son QR code.', icone: 'wifi' },
 ];
 
@@ -127,14 +159,37 @@ export const DESSINS: Record<string, string> = {
   crayon: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   poignee: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
   bas: '<path d="m6 9 6 6 6-6"/>',
+  coche: '<path d="m5 12 5 5 9-10"/>',
 };
 
-/** La page d'un symptôme : ce qu'il reste dans la réserve pour lui. */
-export function disponibles(s: Symptome, articles: Record<string, ArticleVisible>): number {
-  return s.articles.filter((a) => {
-    const art = articles[a.article];
-    return art && art.etat !== 'vide' && art.etat !== 'perime';
-  }).length;
+/** Un choix se montre s'il a au moins une image ou un titre. */
+export function visible(c: Choix): boolean {
+  return Boolean(c.image || c.titre.trim());
+}
+
+/**
+ * Ce que donnent les choix touchés : les résultats dont tous les choix
+ * sont touchés, les combinaisons les plus précises d'abord.
+ */
+export function resultatsPour(resultats: Resultat[], touches: string[]): Resultat[] {
+  if (touches.length === 0) return [];
+  return resultats
+    .map((r, i) => ({ r, i }))
+    .filter(({ r }) => r.quand.length > 0 && r.quand.every((q) => touches.includes(q)))
+    .sort((a, b) => b.r.quand.length - a.r.quand.length || a.i - b.i)
+    .map(({ r }) => r);
+}
+
+/** Les images que cite le contenu : celles des blocs image, des choix, des propositions. */
+export function imagesDuContenu(contenu: Contenu): string[] {
+  const noms = new Set<string>();
+  for (const p of contenu.pages)
+    for (const b of p.blocs) {
+      if (b.type === 'image' && b.image) noms.add(b.image);
+      if (b.type === 'choixUnique' || b.type === 'choixMultiples') for (const c of b.choix) if (c.image) noms.add(c.image);
+      if (b.type === 'choixMultiples') for (const r of b.resultats) for (const x of r.propositions) if (x.image) noms.add(x.image);
+    }
+  return [...noms];
 }
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];

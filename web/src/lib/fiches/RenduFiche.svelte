@@ -3,20 +3,22 @@
   import { lireCodeSurPhoto } from './lecture';
   import {
     DESSINS,
-    disponibles,
     etatEnMots,
+    resultatsPour,
+    visible,
     type ArticleVisible,
     type Bloc,
+    type Choix,
+    type ChoixVers,
     type Contenu,
     type EnTeteFiche,
     type Rendu,
-    type Symptome,
   } from './types';
 
   /**
-   * Une fiche telle que la voit le visiteur : la page d'accueil, les
-   * pages qu'ouvrent ses boutons, la page de chaque symptôme. La page des
-   * visiteurs et l'aperçu de l'éditeur dessinent la même chose.
+   * Une fiche telle que la voit le visiteur : la page d'accueil et les
+   * pages qu'ouvrent ses choix. La page des visiteurs et l'aperçu de
+   * l'éditeur dessinent la même chose.
    */
   let {
     entete,
@@ -39,7 +41,7 @@
     pageDemandee?: string | null;
   } = $props();
 
-  type Vue = { page: string; symptome?: { bloc: string; id: string } };
+  type Vue = { page: string };
   let pile = $state<Vue[]>([]);
 
   const accueil = $derived(contenu.pages[0]?.id ?? '');
@@ -48,7 +50,6 @@
   const precedente = $derived.by(() => {
     const avant = pile.length >= 2 ? pile[pile.length - 2] : pile.length === 1 ? { page: accueil } : null;
     if (!avant) return null;
-    if (avant.symptome) return symptomeDe(avant)?.nom ?? 'Retour';
     return contenu.pages.find((p) => p.id === avant.page)?.titre ?? 'Retour';
   });
 
@@ -79,40 +80,53 @@
     return () => window.removeEventListener('popstate', surRetour);
   });
 
-  function symptomeDe(v: Vue): Symptome | null {
-    if (!v.symptome) return null;
-    for (const p of contenu.pages)
-      for (const b of p.blocs) if (b.type === 'symptomes' && b.id === v.symptome.bloc) return b.symptomes.find((s) => s.id === v.symptome!.id) ?? null;
-    return null;
+  // ── Les choix ───────────────────────────────────────────────────────
+  /** Les choix touchés, bloc par bloc. */
+  let touches = $state<Record<string, string[]>>({});
+
+  function basculer(bloc: string, choix: string) {
+    const avant = touches[bloc] ?? [];
+    touches[bloc] = avant.includes(choix) ? avant.filter((x) => x !== choix) : [...avant, choix];
   }
 
-  /** L'icône d'un bouton : ce que contient la page qu'il ouvre. */
-  function iconeDuBouton(cible: string | null): string {
-    const blocs = contenu.pages.find((p) => p.id === cible)?.blocs ?? [];
-    for (const [type, icone] of [
-      ['scanner', 'scanner'],
-      ['symptomes', 'thermometre'],
-      ['wifi', 'wifi'],
-      ['numeros', 'tel'],
-    ] as const)
-      if (blocs.some((b) => b.type === type)) return icone;
-    return 'page';
+  function pageExiste(id: string | null): id is string {
+    return id !== null && contenu.pages.some((p) => p.id === id);
   }
 
-  /** Les symptômes de la fiche pour lesquels un article est proposé, et ce qu'on en a noté. */
-  function pourQuoi(articleId: string): { symptomes: string[]; notes: string[] } {
-    const symptomes: string[] = [];
+  /** Un choix unique s'affiche s'il se voit et mène quelque part. */
+  function mene(c: ChoixVers): boolean {
+    return visible(c) && (c.vers === 'lien' ? c.url.trim() !== '' : pageExiste(c.page));
+  }
+
+  function nomDuChoix(choix: Choix[], id: string): string {
+    const c = choix.find((x) => x.id === id);
+    return c ? c.titre.trim() || c.alt.trim() || 'Image' : '…';
+  }
+
+  function hote(url: string): string {
+    try {
+      return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      return url;
+    }
+  }
+
+  /** Pour quels choix un article est proposé, et ce qu'on en a noté : ce que montre le scanner. */
+  function pourQuoi(articleId: string): { pour: string[]; notes: string[] } {
+    const pour: string[] = [];
     const notes = new Set<string>();
     for (const p of contenu.pages)
       for (const b of p.blocs)
-        if (b.type === 'symptomes')
-          for (const s of b.symptomes)
-            for (const a of s.articles)
-              if (a.article === articleId) {
-                if (!symptomes.includes(s.nom)) symptomes.push(s.nom);
-                if (a.note.trim()) notes.add(a.note.trim());
-              }
-    return { symptomes, notes: [...notes] };
+        if (b.type === 'choixMultiples')
+          for (const r of b.resultats)
+            if (r.vers === 'propositions')
+              for (const x of r.propositions)
+                if (x.article === articleId) {
+                  const nom = r.quand.map((q) => nomDuChoix(b.choix, q)).join(' + ');
+                  if (nom && !pour.includes(nom)) pour.push(nom);
+                  if (x.note.trim()) notes.add(x.note.trim());
+                }
+    return { pour, notes: [...notes] };
   }
 
   // ── Le scanner ──────────────────────────────────────────────────────
@@ -203,6 +217,20 @@
   {/if}
 {/snippet}
 
+{#snippet carte(c: ChoixVers, seule: boolean)}
+  {#if seule && c.image && images[c.image]}
+    <img class="image-seule" src={images[c.image]} alt={c.alt} />
+    <span class="fin-seule">{@render dessin(c.vers === 'lien' ? 'lien' : 'chevron', 18)}</span>
+  {:else}
+    {#if c.image && images[c.image]}<img class="vignette-choix" src={images[c.image]} alt="" />{/if}
+    <span class="plein">
+      <b>{c.titre.trim() || c.alt.trim()}</b>
+      {#if c.description.trim()}<span class="sous">{c.description}</span>{/if}
+    </span>
+    <span class="fin">{@render dessin(c.vers === 'lien' ? 'lien' : 'chevron', 18)}</span>
+  {/if}
+{/snippet}
+
 {#snippet blocs(liste: Bloc[])}
   {#each liste as b (b.id)}
     {#if b.type === 'texte'}
@@ -229,14 +257,6 @@
     {:else if b.type === 'image'}
       {#if b.image && images[b.image]}
         <figure><img src={images[b.image]} alt={b.legende} />{#if b.legende.trim()}<figcaption>{b.legende}</figcaption>{/if}</figure>
-      {/if}
-    {:else if b.type === 'bouton'}
-      {#if b.page && contenu.pages.some((p) => p.id === b.page)}
-        <button type="button" class="gros" onclick={() => ouvrir({ page: b.page! })}>
-          <span class="tuile">{@render dessin(iconeDuBouton(b.page), 26)}</span>
-          <span class="plein"><b>{b.texte || contenu.pages.find((p) => p.id === b.page)?.titre}</b>{#if b.sousTexte.trim()}<span class="sous">{b.sousTexte}</span>{/if}</span>
-          {@render dessin('chevron', 18)}
-        </button>
       {/if}
     {:else if b.type === 'lien'}
       {#if b.url}
@@ -268,7 +288,7 @@
           {:else if s.etat === 'illisible'}
             <div class="attention">{@render dessin('attention', 18)}<div>Aucun code-barres lu sur cette photo. Rapprochez-vous, à plat et sans reflet, ou saisissez les chiffres.</div></div>
           {:else if s.etat === 'absent'}
-            <div class="attention">{@render dessin('attention', 18)}<div>Le code <b>{s.code}</b> n’est pas dans la réserve.</div></div>
+            <div class="attention">{@render dessin('attention', 18)}<div>Le code <b>{s.code}</b> n’est pas dans le stock.</div></div>
           {:else if s.etat === 'erreur'}
             <div class="attention rouge">{@render dessin('attention', 18)}<div>{s.message}</div></div>
           {:else if s.etat === 'trouve'}
@@ -280,16 +300,16 @@
                 {@render vignette(a.icone, a.couleur, a.image, 46)}
                 <div class="plein">
                   <div class="nom">{a.nom}</div>
-                  <div class="sous">Dans la réserve : {a.quantite}</div>
+                  <div class="sous">En stock : {a.quantite}</div>
                 </div>
                 {#if e.ton !== 'ok'}<span class="etq {e.ton}">{e.texte}</span>{/if}
               </div>
-              {#if pour.symptomes.length}
+              {#if pour.pour.length}
                 <div class="lib">Pour</div>
-                <div class="etiquettes">{#each pour.symptomes as nom (nom)}<span class="etq neutre">{nom}</span>{/each}</div>
+                <div class="etiquettes">{#each pour.pour as nom (nom)}<span class="etq neutre">{nom}</span>{/each}</div>
               {/if}
               {#if a.detail?.trim()}
-                <div class="lib">Noté dans la réserve</div>
+                <div class="lib">Noté dans le stock</div>
                 <p class="detail">{a.detail}</p>
               {/if}
               {#each pour.notes as note (note)}
@@ -300,23 +320,76 @@
           {/if}
         </div>
       {/if}
-    {:else if b.type === 'symptomes'}
-      {#each b.symptomes as s (s.id)}
-        {@const n = disponibles(s, rendu.articles)}
-        <button type="button" class="ligne" onclick={() => ouvrir({ page: vue.page, symptome: { bloc: b.id, id: s.id } })}>
-          <span class="plein">{s.nom}</span>
-          {#if n > 0}
-            <span class="sous">{n} dans la réserve</span>
-          {:else if s.articles.length > 0}
-            <span class="etq rouge">À racheter</span>
+    {:else if b.type === 'choixUnique'}
+      {@const montres = b.choix.filter(mene)}
+      {#if montres.length}
+        {#if b.question.trim()}<h2 class="question">{b.question}</h2>{/if}
+        {#each montres as c (c.id)}
+          {@const seule = !c.titre.trim() && !c.description.trim()}
+          {#if c.vers === 'lien'}
+            <a class="carte" class:seule href={c.url} target="_blank" rel="noopener noreferrer">{@render carte(c, seule)}</a>
           {:else}
-            <span class="sous">Rien dans la réserve</span>
+            <button type="button" class="carte" class:seule onclick={() => ouvrir({ page: c.page! })}>{@render carte(c, seule)}</button>
           {/if}
-          {@render dessin('chevron', 18)}
-        </button>
-      {:else}
-        <p class="sous">Aucun symptôme pour l’instant.</p>
-      {/each}
+        {/each}
+      {/if}
+    {:else if b.type === 'choixMultiples'}
+      {@const montres = b.choix.filter(visible)}
+      {#if montres.length}
+        {@const tuiles = montres.some((c) => c.image || c.description.trim())}
+        {@const choisis = (touches[b.id] ?? []).filter((id) => montres.some((c) => c.id === id))}
+        {#if b.question.trim()}<h2 class="question">{b.question}</h2>{/if}
+        <p class="sous">Touchez un ou plusieurs choix.</p>
+        <div class={tuiles ? 'tuiles' : 'puces'}>
+          {#each montres as c (c.id)}
+            {@const oui = choisis.includes(c.id)}
+            {#if tuiles}
+              <button type="button" class="tuile-choix" class:oui aria-pressed={oui} onclick={() => basculer(b.id, c.id)}>
+                {#if c.image && images[c.image]}<img src={images[c.image]} alt={c.titre.trim() ? '' : c.alt} />{/if}
+                {#if oui}<span class="ok">{@render dessin('coche', 14)}</span>{/if}
+                {#if c.titre.trim() || c.description.trim()}
+                  <span class="c">{#if c.titre.trim()}<b>{c.titre}</b>{/if}{#if c.description.trim()}<span class="sous">{c.description}</span>{/if}</span>
+                {/if}
+              </button>
+            {:else}
+              <button type="button" class="puce" class:oui aria-pressed={oui} onclick={() => basculer(b.id, c.id)}>{#if oui}{@render dessin('coche', 14)}{/if}{c.titre}</button>
+            {/if}
+          {/each}
+        </div>
+        {#if choisis.length}
+          {#each resultatsPour(b.resultats, choisis) as r (r.id)}
+            <div class="section">{r.quand.map((q) => nomDuChoix(b.choix, q)).join(' + ')}</div>
+            {#if r.aSavoir.trim()}<div class="attention">{@render dessin('attention', 18)}<div>{r.aSavoir}</div></div>{/if}
+            {#if r.vers === 'page'}
+              {#if pageExiste(r.page)}
+                <button type="button" class="vers" onclick={() => ouvrir({ page: r.page! })}>
+                  {@render dessin('page', 20)}<span class="plein">{contenu.pages.find((x) => x.id === r.page)?.titre || 'Ouvrir'}</span>{@render dessin('chevron', 18)}
+                </button>
+              {/if}
+            {:else if r.vers === 'lien'}
+              {#if r.url.trim()}
+                <a class="vers" href={r.url} target="_blank" rel="noopener noreferrer">{@render dessin('lien', 20)}<span class="plein">{hote(r.url)}</span>{@render dessin('chevron', 18)}</a>
+              {/if}
+            {:else}
+              {#each r.propositions as x (x.id)}
+                {#if x.article}
+                  {@render ligneArticle(rendu.articles[x.article], x.note)}
+                {:else if x.titre.trim() || x.image}
+                  <div class="med">
+                    <div class="l1">
+                      {#if x.image && images[x.image]}<span class="vig" style:width="40px" style:height="40px"><img src={images[x.image]} alt="" /></span>{/if}
+                      <div class="titre">{x.titre}</div>
+                    </div>
+                    {#if x.note.trim()}<div class="note" class:sans-vig={!x.image}>{x.note}</div>{/if}
+                  </div>
+                {/if}
+              {/each}
+            {/if}
+          {:else}
+            <p class="sous">Rien de prévu pour {choisis.length > 1 ? 'ces choix' : 'ce choix'}.</p>
+          {/each}
+        {/if}
+      {/if}
     {:else if b.type === 'wifi'}
       {#if b.reseau.trim()}
         <div class="wifi">
@@ -355,19 +428,7 @@
   {/if}
 
   <main class="page">
-    {#if vue.symptome}
-      {@const s = symptomeDe(vue)}
-      {#if s}
-        <h1>{s.nom}</h1>
-        {#if s.aSavoir.trim()}<div class="attention">{@render dessin('attention', 18)}<div>{s.aSavoir}</div></div>{/if}
-        <div class="section">Dans la réserve</div>
-        {#each s.articles as a (a.article)}
-          {@render ligneArticle(rendu.articles[a.article], a.note)}
-        {:else}
-          <p class="sous">Rien de noté pour ce symptôme.</p>
-        {/each}
-      {/if}
-    {:else if page}
+    {#if page}
       {#if pile.length > 0}<h1>{page.titre}</h1>{/if}
       {@render blocs(page.blocs)}
     {/if}
@@ -810,6 +871,175 @@
     width: 100%;
     height: auto;
     display: block;
+  }
+
+  .question {
+    font-size: 19px;
+    margin: 6px 0 -4px;
+  }
+
+  .carte {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid var(--trait-net);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: var(--surface);
+    color: var(--encre);
+    text-align: left;
+    text-decoration: none;
+    width: 100%;
+    font: inherit;
+    cursor: pointer;
+    min-height: 54px;
+  }
+
+  .carte b {
+    font-size: 16px;
+    display: block;
+  }
+
+  .carte .fin {
+    color: var(--accent);
+    display: flex;
+    flex: none;
+  }
+
+  .vignette-choix {
+    width: 64px;
+    height: 64px;
+    border-radius: 8px;
+    object-fit: cover;
+    flex: none;
+  }
+
+  .carte.seule {
+    padding: 0;
+    overflow: hidden;
+    display: block;
+    position: relative;
+  }
+
+  .image-seule {
+    width: 100%;
+    max-height: 220px;
+    object-fit: cover;
+    display: block;
+  }
+
+  .fin-seule {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    background: rgba(0, 0, 0, 0.5);
+    color: #fff;
+    border-radius: 14px;
+    padding: 4px 8px;
+    display: flex;
+  }
+
+  .puces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .puce {
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 20px;
+    border: 1px solid var(--trait-net);
+    background: var(--surface);
+    color: var(--encre);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font: inherit;
+    font-size: 15px;
+  }
+
+  .puce.oui {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-encre);
+    font-weight: 600;
+  }
+
+  .tuiles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 10px;
+  }
+
+  .tuile-choix {
+    border: 1px solid var(--trait-net);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--encre);
+    position: relative;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    text-align: left;
+    font: inherit;
+    min-height: 0;
+  }
+
+  .tuile-choix.oui {
+    border: 2px solid var(--accent);
+  }
+
+  .tuile-choix img {
+    width: 100%;
+    height: 84px;
+    object-fit: cover;
+    display: block;
+  }
+
+  .tuile-choix .c {
+    padding: 7px 10px 9px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tuile-choix .ok {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-encre);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .vers {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 12px 14px;
+    background: var(--surface);
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+    font-size: 16px;
+    text-align: left;
+    text-decoration: none;
+    width: 100%;
+    min-height: 0;
+  }
+
+  .note.sans-vig {
+    margin-left: 0;
   }
 
   .avert {

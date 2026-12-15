@@ -24,7 +24,9 @@
     {/each}
   </div>
   <p class="muet bas">
-    {stock ? 'En vert plein : les blocs qui lisent le stock du foyer.' : 'Scanner et Symptômes lisent le stock : activez le plugin Gestion de stock pour les ajouter.'}
+    {stock
+      ? 'En vert plein : le bloc qui lit le stock. Les choix multiples proposent des articles du stock, ou des propositions libres.'
+      : 'Le scanner lit le stock : activez le plugin Gestion de stock pour l’ajouter.'}
   </p>
 </div>
 

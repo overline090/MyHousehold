@@ -211,7 +211,29 @@ d'entrée explicite, puisque le préfixe lui appartient déjà.
 
 **Créer une fiche** ne demande qu'un nom, une image et une couleur : aucun modèle
 n'est proposé. Elle part d'une page d'accueil vide, qu'on compose bloc par bloc
-(texte, numéros, photo, Wi-Fi, boutons vers d'autres pages…).
+(texte, numéros, photo, Wi-Fi, choix…).
+
+**Les blocs de choix** remplacent les anciens « Bouton vers une page » et
+« Symptômes ». Chaque choix a une image, un titre et une description, chacun
+facultatif (au moins une image ou un titre pour s'afficher ; une image seule
+demande un texte pour les lecteurs d'écran).
+
+- **Choix unique** : une question facultative, puis une ligne par choix,
+  « choix → page » (ou un lien vers un site). La page cible peut se créer depuis
+  la liste. Le visiteur voit des cartes ; un toucher ouvre la page ou le lien.
+- **Choix multiples** : la liste de tous les choix, à part, puis en dessous ce que
+  donnent les choix. Chaque résultat dit « Quand [choix…] » et propose des choses
+  (articles du stock, si le plugin est activé, ou propositions libres avec une
+  note), ou mène à une page ou à un lien ; il peut porter une note « à savoir », en
+  orange. Le visiteur touche un ou plusieurs choix (puces, ou tuiles dès qu'un choix
+  a une image ou une description) : s'affichent les résultats dont tous les choix
+  sont touchés, les combinaisons les plus précises d'abord.
+
+L'**avertissement santé** (« ce n'est pas un avis médical », 15, 112, centre
+antipoison) se coche dans la colonne de gauche de l'éditeur ; il ne s'ajoute plus
+tout seul. Les fiches d'avant 0.19 sont relues sans rien perdre : les symptômes
+deviennent un bloc Choix multiples, les boutons qui se suivent un bloc Choix
+unique, et l'avertissement reste là où il s'affichait.
 
 ### La page d'une fiche
 
